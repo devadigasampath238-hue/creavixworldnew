@@ -1,4 +1,4 @@
-import os, sqlite3, smtplib, threading, time, hmac, json, re, secrets, urllib.request, urllib.error
+import os, sqlite3, smtplib, threading, time, hmac, json, re, secrets, base64, struct, urllib.request, urllib.error
 from email.message import EmailMessage
 from pathlib import Path
 from flask import Flask, request, jsonify, send_file, send_from_directory
@@ -97,20 +97,30 @@ def locked():  # 6 failed attempts per IP in 15 minutes => locked out
     return db('select count(*) as n from auth_fails where ip=?', (client_ip(),), one=True)['n'] >= 6
 def fail(): db('insert into auth_fails(ip,ts) values(?,?)', (client_ip(), int(time.time())))
 
-def send_otp(code):  # one-time login code goes to your inbox through Formspree (Gmail SMTP is the backup)
-    to = os.getenv('NOTIFY_TO', 'teamcreavixworld.org@gmail.com'); text = f'Your CreavixWorld admin login code is {code}. It expires in 5 minutes. If this was not you, change ADMIN_PASSWORD now.'
-    try:
-        req = urllib.request.Request(os.getenv('FORMSPREE_OTP_URL', 'https://formspree.io/f/mqppovvy'), json.dumps({'email': to, '_subject': 'CreavixWorld admin login code', 'message': text}).encode(), {'Content-Type': 'application/json', 'Accept': 'application/json'})
-        if urllib.request.urlopen(req, timeout=15).status < 300: return True
-    except Exception as e: print('formspree otp failed', e)
+def totp(secret, t=None):  # standard 6-digit authenticator-app code (RFC 6238)
+    key = base64.b32decode(secret.upper().replace(' ', ''), casefold=True)
+    h = hmac.new(key, struct.pack('>Q', int((t or time.time()) // 30)), 'sha1').digest(); o = h[-1] & 15
+    return f'{(struct.unpack(">I", h[o:o + 4])[0] & 0x7fffffff) % 10 ** 6:06d}'
+
+def send_otp(code):  # returns (ok, reason). Timeouts are short because Vercel stops functions after ~10 seconds
+    to = os.getenv('NOTIFY_TO', 'teamcreavixworld.org@gmail.com'); text = f'Your CreavixWorld admin login code is {code}. It expires in 5 minutes. If this was not you, change ADMIN_PASSWORD now.'; why = []
+    if not os.getenv('OTP_SKIP_FORMSPREE'):
+        try:
+            req = urllib.request.Request(os.getenv('FORMSPREE_OTP_URL', 'https://formspree.io/f/mqppovvy'), json.dumps({'email': to, '_subject': 'CreavixWorld admin login code', 'message': text}).encode(), {'Content-Type': 'application/json', 'Accept': 'application/json'})
+            r = urllib.request.urlopen(req, timeout=4)
+            if r.status < 300: return True, ''
+            why.append(f'Formspree HTTP {r.status}')
+        except urllib.error.HTTPError as e: why.append(f"Formspree HTTP {e.code}: {e.read().decode('utf-8', 'ignore')[:150]}")
+        except Exception as e: why.append(f'Formspree: {e}')
     u, p = os.getenv('SMTP_USER'), os.getenv('SMTP_PASS')
     if u and p:
         try:
             m = EmailMessage(); m['Subject'] = 'CreavixWorld admin login code'; m['From'] = u; m['To'] = to; m.set_content(text)
-            with smtplib.SMTP_SSL('smtp.gmail.com', 465, timeout=20) as s: s.login(u, p); s.send_message(m)
-            return True
-        except Exception as e: print('smtp otp failed', e)
-    return False
+            with smtplib.SMTP_SSL('smtp.gmail.com', 465, timeout=5) as s: s.login(u, p); s.send_message(m)
+            return True, ''
+        except Exception as e: why.append(f'SMTP: {e}')
+    else: why.append('SMTP is not configured (SMTP_USER / SMTP_PASS)')
+    print('otp delivery failed', why); return False, ' | '.join(why)[:400]
 
 @app.post('/api/admin/login')
 def login():
@@ -118,14 +128,25 @@ def login():
     if locked(): return jsonify(error='Too many attempts. Try again in 15 minutes.'), 429
     if not pw or not hmac.compare_digest(str((request.json or {}).get('password', '')), pw): fail(); return jsonify(error='Wrong password.'), 401
     if os.getenv('ADMIN_OTP_DISABLED'): return jsonify(token=make_token())  # emergency switch if email delivery breaks
+    if os.getenv('ADMIN_TOTP_SECRET'): return jsonify(challenge=-1, method='totp')  # authenticator app, no email needed
     code = f'{secrets.randbelow(10 ** 6):06d}'
     cid = db('insert into admin_otps(code_hash,expires) values(?,?)', (sign('otp' + code), int(time.time()) + 300))
-    if not send_otp(code): return jsonify(error='Could not send the login code. Check the Formspree/SMTP settings.'), 502
-    return jsonify(challenge=cid)
+    ok, why = send_otp(code)
+    if not ok: return jsonify(error='Could not send the login code. ' + why), 502
+    return jsonify(challenge=cid, method='email')
 @app.post('/api/admin/verify')
 def verify():
     d = request.json or {}
     if locked(): return jsonify(error='Too many attempts. Try again in 15 minutes.'), 429
+    sec, otp = os.getenv('ADMIN_TOTP_SECRET'), str(d.get('otp', '')).strip()
+    if sec and str(d.get('challenge')) == '-1':
+        for k in (-1, 0, 1):  # allow 30s clock drift
+            step = int(time.time() // 30) + k
+            if hmac.compare_digest(totp(sec, step * 30), otp):
+                h = sign('totp' + str(step))
+                if db('select 1 from admin_otps where code_hash=?', (h,)): break  # same code can't be used twice
+                db('insert into admin_otps(code_hash,expires,used) values(?,?,1)', (h, int(time.time()) + 120)); return jsonify(token=make_token())
+        fail(); return jsonify(error='Wrong code.'), 401
     try: row = db('select * from admin_otps where id=?', (int(d.get('challenge') or 0),), one=True)
     except Exception: row = None
     if not row or row['used'] or row['expires'] < time.time() or row['attempts'] >= 5: fail(); return jsonify(error='Code expired. Sign in again.'), 401

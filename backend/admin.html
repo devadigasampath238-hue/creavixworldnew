@@ -63,7 +63,7 @@ document.querySelectorAll('aside [data-t]').forEach(b=>b.onclick=()=>{tab=sessio
 $('#lf').onsubmit=async e=>{e.preventDefault();const le=$('#le'),pi=$('#pw'),post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(x=>x.json());le.textContent='';
 try{const r=ch?await post('/api/admin/verify',{challenge:ch,otp:pi.value}):await post('/api/admin/login',{password:pi.value});
 if(r.token){tok=sessionStorage.tok=r.token;return load()}
-if(r.challenge){ch=r.challenge;pi.value='';pi.type='text';pi.placeholder='6-digit code from your email';pi.inputMode='numeric';pi.autocomplete='one-time-code';$('#lb').textContent='Verify code';le.textContent='A login code was sent to your admin email.';return pi.focus()}
+if(r.challenge){ch=r.challenge;pi.value='';pi.type='text';pi.placeholder=r.method=='totp'?'6-digit authenticator code':'6-digit code from your email';pi.inputMode='numeric';pi.autocomplete='one-time-code';$('#lb').textContent='Verify code';le.textContent=r.method=='totp'?'Enter the 6-digit code from your authenticator app.':'A login code was sent to your admin email.';return pi.focus()}
 le.textContent=r.error||'Sign-in failed';if(/expired/i.test(r.error||'')){ch=0;pi.type='password';pi.value='';pi.placeholder='Admin password';$('#lb').textContent='Sign in'}}catch{le.textContent='Could not reach the server'}};
 if(tok)load();setInterval(()=>tok&&!dg.open&&document.activeElement.tagName!='INPUT'&&load(),30000);
 </script>
