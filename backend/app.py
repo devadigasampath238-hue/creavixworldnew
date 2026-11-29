@@ -1,7 +1,7 @@
-import os, sqlite3, smtplib, threading, time, hmac, json, re, secrets, base64, struct, urllib.request, urllib.error
+import os, sqlite3, smtplib, threading, time, hmac, json, re, secrets, base64, struct, urllib.parse, urllib.request, urllib.error
 from email.message import EmailMessage
 from pathlib import Path
-from flask import Flask, request, jsonify, send_file, send_from_directory
+from flask import Flask, request, jsonify, send_file, send_from_directory, Response
 from flask_cors import CORS
 
 BASE = Path(__file__).parent; DATA = Path(os.getenv('DATA_DIR', BASE)); SHOTS = DATA / 'shots'; 
@@ -122,11 +122,35 @@ def send_otp(code):  # returns (ok, reason). Timeouts are short because Vercel s
     else: why.append('SMTP is not configured (SMTP_USER / SMTP_PASS)')
     print('otp delivery failed', why); return False, ' | '.join(why)[:400]
 
+@app.get('/api/admin/captcha')
+def captcha():  # built-in math captcha, signed so no server state is needed; single use, valid 5 minutes
+    a, c, op = secrets.randbelow(9) + 1, secrets.randbelow(9) + 1, secrets.choice('+-×')
+    ans = a + c if op == '+' else a - c if op == '-' else a * c
+    exp, nonce = int(time.time()) + 300, secrets.token_hex(6)
+    return jsonify(q=f'{a} {op} {c}', token=f'{exp}.{nonce}.{sign(f"cap{exp}.{nonce}:{ans}")}')
+def captcha_ok(d):
+    sec = os.getenv('TURNSTILE_SECRET')  # Cloudflare Turnstile when configured, otherwise the built-in captcha
+    if sec:
+        try:
+            body = urllib.parse.urlencode({'secret': sec, 'response': str(d.get('turnstile', ''))[:2048], 'remoteip': client_ip()}).encode()
+            return bool(json.load(urllib.request.urlopen(urllib.request.Request('https://challenges.cloudflare.com/turnstile/v0/siteverify', body), timeout=5)).get('success'))
+        except Exception as e: print('turnstile failed', e); return False
+    try:
+        exp, nonce, sig = str(d.get('captcha_token', '')).split('.'); ans = str(d.get('captcha_answer', '')).strip()
+        if int(exp) < time.time() or not hmac.compare_digest(sig, sign(f'cap{exp}.{nonce}:{ans}')): return False
+    except Exception: return False
+    if db('select 1 from admin_otps where code_hash=?', (sig,)): return False  # already used
+    db('insert into admin_otps(code_hash,expires,used) values(?,?,1)', (sig, int(exp))); return True
+
 @app.post('/api/admin/login')
 def login():
     pw = os.getenv('ADMIN_PASSWORD', '')
     if locked(): return jsonify(error='Too many attempts. Try again in 15 minutes.'), 429
-    if not pw or not hmac.compare_digest(str((request.json or {}).get('password', '')), pw): fail(); return jsonify(error='Wrong password.'), 401
+    d = request.json or {}
+    if not captcha_ok(d): fail(); return jsonify(error='Captcha incorrect or expired. Try the new one.'), 400
+    user = os.getenv('ADMIN_USERNAME', 'admin').strip().lower()
+    good_u = hmac.compare_digest(str(d.get('username', '')).strip().lower().encode(), user.encode()); good_p = bool(pw) and hmac.compare_digest(str(d.get('password', '')).encode(), pw.encode())
+    if not (good_u and good_p): fail(); return jsonify(error='Wrong username or password.'), 401
     if os.getenv('ADMIN_OTP_DISABLED'): return jsonify(token=make_token())  # emergency switch if email delivery breaks
     if os.getenv('ADMIN_TOTP_SECRET'): return jsonify(challenge=-1, method='totp')  # authenticator app, no email needed
     code = f'{secrets.randbelow(10 ** 6):06d}'
@@ -356,7 +380,9 @@ def describe_route():
 # The dashboard is served at both / and /admin (with or without a trailing slash).
 @app.get('/', strict_slashes=False)
 @app.get('/admin', strict_slashes=False)
-def admin_page(): return send_file(BASE / 'admin.html', mimetype='text/html', max_age=0)
+def admin_page():
+    key = os.getenv('TURNSTILE_SITEKEY', '') if os.getenv('TURNSTILE_SECRET') else ''
+    return Response((BASE / 'admin.html').read_text(encoding='utf-8').replace('__TURNSTILE_SITEKEY__', key), mimetype='text/html', headers={'Cache-Control': 'no-store'})
 @app.get('/favicon.ico')
 def favicon(): return '', 204
 init()
