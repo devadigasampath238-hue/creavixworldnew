@@ -1,4 +1,4 @@
-import os, sqlite3, smtplib, threading, time, hmac, json, re, urllib.request, urllib.error
+import os, sqlite3, smtplib, threading, time, hmac, json, re, secrets, urllib.request, urllib.error
 from email.message import EmailMessage
 from pathlib import Path
 from flask import Flask, request, jsonify, send_file, send_from_directory
@@ -36,10 +36,14 @@ def init():
     db(f'create table if not exists projects(id {pk}, title text, url text, category text, description text, featured integer default 0, "position" integer default 0, shot text, created text default {now})')
     db(f'create table if not exists reviews(id {pk}, name text, role text, rating integer, text text, approved integer default 0, created text default {now})')
     db(f'create table if not exists enquiries(id {pk}, name text, email text, business text, type text, budget text, message text, emailed integer default 0, "read" integer default 0, created text default {now})')
+    db(f'create table if not exists admin_otps(id {pk}, code_hash text, expires integer, attempts integer default 0, used integer default 0)')
+    db(f'create table if not exists auth_fails(id {pk}, ip text, ts integer)')
+    try: db('alter table reviews add column project_id integer')
+    except Exception: pass
     try: db('alter table enquiries add column "read" integer default 0')  # older SQLite files
     except Exception: pass
     if PG:  # lock the tables so the public Supabase key cannot read/write them; only this backend can
-        for t in ('projects', 'reviews', 'enquiries'): db(f'alter table {t} enable row level security')
+        for t in ('projects', 'reviews', 'enquiries', 'admin_otps', 'auth_fails'): db(f'alter table {t} enable row level security')
     if not db('select 1 from projects limit 1'):
         for i, (t, u, c, d, f) in enumerate([
             ('Trust Credit Solutions', 'https://trustcreditsolutions.in/', 'Financial Services Website', 'A professional financial services website designed to present business information, financial services, and customer inquiry functionality.', 1),
@@ -79,11 +83,56 @@ def shoot_async(pid, url):
     if pid in PENDING: return
     PENDING.add(pid); threading.Thread(target=shoot, args=(pid, url), daemon=True).start()
 
+SECRET = lambda: (os.getenv('SESSION_SECRET') or os.getenv('ADMIN_PASSWORD') or '').encode()
+def sign(s): return hmac.new(SECRET(), s.encode(), 'sha256').hexdigest()
+def make_token(): exp = int(time.time()) + 8 * 3600; return f'{exp}.{sign(str(exp))}'  # session lasts 8 hours
 def admin():
+    h = request.headers.get('Authorization', ''); tok = h[7:] if h.startswith('Bearer ') else ''
+    try: exp, sig = tok.split('.'); return bool(SECRET()) and int(exp) > time.time() and hmac.compare_digest(sig, sign(exp))
+    except Exception: return False
+def need_admin(): return None if admin() else (jsonify(error='unauthorized'), 401)
+def client_ip(): return request.headers.get('X-Forwarded-For', request.remote_addr or '').split(',')[0].strip()
+def locked():  # 6 failed attempts per IP in 15 minutes => locked out
+    db('delete from auth_fails where ts < ?', (int(time.time()) - 900,))
+    return db('select count(*) as n from auth_fails where ip=?', (client_ip(),), one=True)['n'] >= 6
+def fail(): db('insert into auth_fails(ip,ts) values(?,?)', (client_ip(), int(time.time())))
+
+def send_otp(code):  # one-time login code goes to your inbox through Formspree (Gmail SMTP is the backup)
+    to = os.getenv('NOTIFY_TO', 'teamcreavixworld.org@gmail.com'); text = f'Your CreavixWorld admin login code is {code}. It expires in 5 minutes. If this was not you, change ADMIN_PASSWORD now.'
+    try:
+        req = urllib.request.Request(os.getenv('FORMSPREE_OTP_URL', 'https://formspree.io/f/mqppovvy'), json.dumps({'email': to, '_subject': 'CreavixWorld admin login code', 'message': text}).encode(), {'Content-Type': 'application/json', 'Accept': 'application/json'})
+        if urllib.request.urlopen(req, timeout=15).status < 300: return True
+    except Exception as e: print('formspree otp failed', e)
+    u, p = os.getenv('SMTP_USER'), os.getenv('SMTP_PASS')
+    if u and p:
+        try:
+            m = EmailMessage(); m['Subject'] = 'CreavixWorld admin login code'; m['From'] = u; m['To'] = to; m.set_content(text)
+            with smtplib.SMTP_SSL('smtp.gmail.com', 465, timeout=20) as s: s.login(u, p); s.send_message(m)
+            return True
+        except Exception as e: print('smtp otp failed', e)
+    return False
+
+@app.post('/api/admin/login')
+def login():
     pw = os.getenv('ADMIN_PASSWORD', '')
-    return bool(pw) and hmac.compare_digest(request.headers.get('X-Admin', ''), pw)
-def need_admin():
-    return None if admin() else (jsonify(error='unauthorized'), 401)
+    if locked(): return jsonify(error='Too many attempts. Try again in 15 minutes.'), 429
+    if not pw or not hmac.compare_digest(str((request.json or {}).get('password', '')), pw): fail(); return jsonify(error='Wrong password.'), 401
+    if os.getenv('ADMIN_OTP_DISABLED'): return jsonify(token=make_token())  # emergency switch if email delivery breaks
+    code = f'{secrets.randbelow(10 ** 6):06d}'
+    cid = db('insert into admin_otps(code_hash,expires) values(?,?)', (sign('otp' + code), int(time.time()) + 300))
+    if not send_otp(code): return jsonify(error='Could not send the login code. Check the Formspree/SMTP settings.'), 502
+    return jsonify(challenge=cid)
+@app.post('/api/admin/verify')
+def verify():
+    d = request.json or {}
+    if locked(): return jsonify(error='Too many attempts. Try again in 15 minutes.'), 429
+    try: row = db('select * from admin_otps where id=?', (int(d.get('challenge') or 0),), one=True)
+    except Exception: row = None
+    if not row or row['used'] or row['expires'] < time.time() or row['attempts'] >= 5: fail(); return jsonify(error='Code expired. Sign in again.'), 401
+    db('update admin_otps set attempts=attempts+1 where id=?', (row['id'],))
+    if not hmac.compare_digest(row['code_hash'], sign('otp' + str(d.get('otp', '')).strip())): fail(); return jsonify(error='Wrong code.'), 401
+    db('update admin_otps set used=1 where id=?', (row['id'],)); return jsonify(token=make_token())
+
 def clean(k, n): return str(request.json.get(k, '')).strip()[:n]
 
 @app.get('/static/shots/<path:f>')
@@ -119,14 +168,17 @@ def del_project(i):
     db('delete from projects where id=?', (i,)); return jsonify(ok=True)
 
 @app.get('/api/reviews')
-def reviews(): return jsonify(db('select id,name,role,rating,text from reviews where approved=1 order by id desc'))
+def reviews(): return jsonify(db('select id,name,role,rating,text,project_id from reviews where approved=1 order by id desc'))
 @app.post('/api/reviews')
 def add_review():
     n, t = clean('name', 80), clean('text', 600)
     try: r = max(1, min(5, int(request.json.get('rating', 5))))
     except Exception: r = 5
     if not n or len(t) < 10: return jsonify(error='Enter your name and a review of at least 10 characters.'), 400
-    db('insert into reviews(name,role,rating,text) values(?,?,?,?)', (n, clean('role', 80), r, t)); return jsonify(ok=True)
+    try: pid = int(request.json.get('project_id'))
+    except Exception: pid = None  # "another website" / not chosen
+    if pid and not db('select 1 from projects where id=?', (pid,)): pid = None
+    db('insert into reviews(name,role,rating,text,project_id) values(?,?,?,?,?)', (n, clean('role', 80), r, t, pid)); return jsonify(ok=True)
 @app.get('/api/admin/reviews')
 def all_reviews():
     if (e := need_admin()): return e

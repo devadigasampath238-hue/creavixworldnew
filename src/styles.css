@@ -118,3 +118,9 @@ html,body{overflow-x:clip;max-width:100%}.hero,section{overflow-x:clip}
 .orb-r b{display:block;text-align:center;font:500 12px Inter,sans-serif;background:#fff;border:1px solid var(--bd);border-radius:99px;padding:5px 0;box-shadow:0 6px 18px rgba(40,120,255,.12);animation:crot 45s linear infinite}
 @keyframes crot{to{rotate:-360deg}}
 @media(max-width:900px){.pl{grid-template-columns:1fr}}
+
+.pr2{margin-top:18px}.pr2>button{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;padding:8px 14px;border:1px solid var(--bd);border-radius:99px;background:#fff}.pr2>button>span:last-child{color:var(--ac);margin-left:4px}
+.pr2-l{overflow:hidden}.pr2-l figure{margin:10px 0 0;padding:14px 16px;border-left:3px solid var(--ac);background:#fff;border-radius:0 12px 12px 0}.pr2-l blockquote{margin:6px 0;font-size:14px}.pr2-l figcaption{font-size:13px}
+.stars .off{color:#d8dbe6}.rv .tag{display:inline-block;margin-top:8px}
+.stx{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:20px;padding-block:48px;text-align:center}.stx b{display:block;font:700 clamp(36px,5vw,64px)/1 'Space Grotesk'}.stx span{color:var(--mu);font-size:14px}
+.rate{display:flex;gap:4px;margin-top:6px}.rate button{font-size:30px;line-height:1;color:#d8dbe6;transition:.15s;padding:0;border:0;background:none}.rate button.on{color:#f5a623;transform:scale(1.15)}

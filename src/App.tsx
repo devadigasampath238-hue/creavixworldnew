@@ -173,28 +173,50 @@ function Glow() {
   useEffect(() => { const m = (e: MouseEvent) => { r.current && (r.current.style.transform = `translate(${e.clientX - 300}px,${e.clientY - 300}px)`) }; addEventListener('mousemove', m); return () => removeEventListener('mousemove', m) }, [])
   return <div ref={r} className="glow" aria-hidden />
 }
-type Rv = { id: number; name: string; role: string; rating: number; text: string }
-function Reviews() {
-  const [list, setList] = useState<Rv[]>([]), [s, setS] = useState<'idle' | 'load' | 'ok' | 'err'>('idle'), [msg, setMsg] = useState('')
-  useEffect(() => { if (!API) return; const l = () => fetch(`${API}/api/reviews`).then(r => r.json()).then(setList).catch(e => console.warn('[CreavixWorld] reviews unreachable', e)); l(); const t = setInterval(l, 30000); return () => clearInterval(t) }, [])
+type Rv = { id: number; name: string; role: string; rating: number; text: string; project_id?: number | null }
+const avg = (l: Rv[]) => l.length ? l.reduce((s, r) => s + r.rating, 0) / l.length : 0
+const Stars = ({ n }: { n: number }) => <span className="stars" aria-label={`${n.toFixed(1)} out of 5`}>{'★'.repeat(Math.round(n))}<span className="off">{'★'.repeat(5 - Math.round(n))}</span></span>
+function ProjectReviews({ list }: { list: Rv[] }) {
+  const [open, setOpen] = useState(false)
+  if (!list.length) return null
+  return <div className="pr2"><button onClick={() => { setOpen(!open); click() }} aria-expanded={open}><Stars n={avg(list)} /><b>{avg(list).toFixed(1)}</b> · {list.length} client review{list.length > 1 ? 's' : ''}<span>{open ? 'Hide ▲' : 'See what our client says ▼'}</span></button>
+    <AnimatePresence initial={false}>{open && <motion.div className="pr2-l" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>{list.map((r, i) => <motion.figure key={r.id} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * .08 }}><Stars n={r.rating} /><blockquote>{r.text}</blockquote><figcaption>{r.name}{r.role && <span className="mu"> · {r.role}</span>}</figcaption></motion.figure>)}</motion.div>}</AnimatePresence></div>
+}
+function Count({ to, dec = 0 }: { to: number; dec?: number }) {
+  const [v, setV] = useState(0), ref = useRef<HTMLSpanElement>(null), rm = useReducedMotion()
+  useEffect(() => {
+    const el = ref.current; if (!el) return
+    const io = new IntersectionObserver(([e]) => { if (!e.isIntersecting) return; io.disconnect(); if (rm) { setV(to); return } const t0 = performance.now(); const f = (t: number) => { const p = Math.min(1, (t - t0) / 1200); setV(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(f) }; requestAnimationFrame(f) })
+    io.observe(el); return () => io.disconnect()
+  }, [to, rm])
+  return <span ref={ref}>{v.toFixed(dec)}</span>
+}
+function StatsStrip({ n, reviews }: { n: number; reviews: Rv[] }) {  // real numbers only, computed from your data
+  const items: [number, string, number][] = [[n, 'Live websites', 0], [STACK.length, 'Technologies', 0], ...(reviews.length ? [[reviews.length, 'Client reviews', 0], [avg(reviews), 'Average rating', 1]] as [number, string, number][] : [])]
+  return <div className="stx w">{items.map(([v, l, d], i) => <Reveal key={l} d={i * .1}><div><b className="ac"><Count to={v} dec={d} /></b><span>{l}</span></div></Reveal>)}</div>
+}
+function Reviews({ list, projects }: { list: Rv[]; projects: P[] }) {
+  const [s, setS] = useState<'idle' | 'load' | 'ok' | 'err'>('idle'), [msg, setMsg] = useState(''), [rate, setRate] = useState(5), [hov, setHov] = useState(0)
+  const pname = (id?: number | null) => projects.find(p => p.s === String(id))?.n
   const send = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault(); const f = e.currentTarget, d = Object.fromEntries(new FormData(f)); setS('load')
     try {
       if (!API) throw new Error('Reviews backend is not connected (set VITE_API_URL).')
-      const r = await fetch(`${API}/api/reviews`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) }); const j = await r.json()
-      if (!r.ok) throw new Error(j.error || 'Could not submit your review.'); setS('ok'); f.reset(); tone(600, .3)
-    } catch (x) { setS('err'); setMsg((x as Error).message === 'Failed to fetch' ? 'Could not reach the server. Check VITE_API_URL and FRONTEND_ORIGIN.' : (x as Error).message || 'Could not submit your review.') }
+      const r = await fetch(`${API}/api/reviews`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...d, rating: rate }) }); const j = await r.json()
+      if (!r.ok) throw new Error(j.error || 'Could not submit your review.'); setS('ok'); f.reset(); setRate(5); tone(600, .3)
+    } catch (x) { setS('err'); setMsg((x as Error).message === 'Failed to fetch' ? 'Could not reach the server. Please try again.' : (x as Error).message || 'Could not submit your review.') }
   }
   return <section id="reviews" className="w">
     <Reveal><h2>Client reviews.</h2></Reveal>
-    {list.length ? <div className="rv">{list.map((r, i) => <Reveal key={r.id} d={i * .08}><figure><div className="stars" aria-label={`${r.rating} out of 5`}>{'★'.repeat(r.rating)}</div><blockquote>{r.text}</blockquote><figcaption>{r.name}{r.role && <span className="mu"> · {r.role}</span>}</figcaption></figure></Reveal>)}</div>
+    {list.length ? <div className="rv">{list.map((r, i) => <Reveal key={r.id} d={i * .08}><figure><Stars n={r.rating} /><blockquote>{r.text}</blockquote><figcaption>{r.name}{r.role && <span className="mu"> · {r.role}</span>}</figcaption>{pname(r.project_id) && <span className="tag">Website: {pname(r.project_id)}</span>}</figure></Reveal>)}</div>
       : <p className="mu" style={{ marginTop: 16 }}>No reviews yet. Worked with me? Be the first.</p>}
     <form onSubmit={send} aria-label="Write a review">
+      <label className="f">Which website did we build for you?<select name="project_id" required defaultValue=""><option value="" disabled>Select your website…</option>{projects.map(p => <option key={p.s} value={p.s}>{p.n}</option>)}<option value="other">Another website</option></select></label>
       <label>Name<input name="name" required maxLength={80} /></label><label>Business / role (optional)<input name="role" maxLength={80} /></label>
-      <label className="f">Rating<select name="rating" defaultValue="5">{[5, 4, 3, 2, 1].map(n => <option key={n}>{n}</option>)}</select></label>
+      <div className="f"><span className="mu">Your rating</span><div className="rate" role="radiogroup" aria-label="Rating">{[1, 2, 3, 4, 5].map(n => <button type="button" key={n} role="radio" aria-checked={rate === n} aria-label={`${n} star${n > 1 ? 's' : ''}`} className={n <= (hov || rate) ? 'on' : ''} onMouseEnter={() => setHov(n)} onMouseLeave={() => setHov(0)} onClick={() => setRate(n)}>★</button>)}</div></div>
       <label className="f">Your review<textarea name="text" rows={4} required minLength={10} maxLength={600} /></label>
       <div className="f"><button className="fill" disabled={s === 'load'}>{s === 'load' ? 'SENDING…' : 'SUBMIT REVIEW'}</button></div>
-      {s === 'ok' && <div className="msg" role="status">Thank you. Your review will appear after approval.</div>}{s === 'err' && <div className="msg er" role="alert">{msg}</div>}
+      {s === 'ok' && <motion.div className="msg" role="status" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>Thank you! Your review will appear under your website after approval.</motion.div>}{s === 'err' && <div className="msg er" role="alert">{msg}</div>}
     </form></section>
 }
 
@@ -202,7 +224,7 @@ function Reviews() {
 export default function App() {
   const [intro, setIntro] = useState(() => { try { return !sessionStorage.getItem('cw-intro') } catch { return true } })
   const [menu, setMenu] = useState(false), [snd, setSnd] = useState(soundOn), [scrolled, setScrolled] = useState(false), [active, setActive] = useState('home')
-  const [open, setOpen] = useState<number | null>(null), [modal, setModal] = useState<P | null>(null), [projects, setProjects] = useState<P[]>(PROJECTS), [dbg, setDbg] = useState(''), [cur, setCur] = useState('')
+  const [open, setOpen] = useState<number | null>(null), [modal, setModal] = useState<P | null>(null), [projects, setProjects] = useState<P[]>(PROJECTS), [dbg, setDbg] = useState(''), [reviews, setReviews] = useState<Rv[]>([]), [cur, setCur] = useState('')
   const [st, setSt] = useState<{ s: 'idle' | 'load' | 'ok' | 'err'; m?: string }>({ s: 'idle' }), [errs, setErrs] = useState<Record<string, string>>({})
   const progRef = useRef<HTMLDivElement>(null), dot = useRef<HTMLDivElement>(null), prRef = useRef<HTMLDivElement>(null), lenis = useRef<Lenis | null>(null)
   const rm = useReducedMotion()
@@ -226,6 +248,7 @@ export default function App() {
     return () => { removeEventListener('scroll', on); io.disconnect() }
   }, [])
   useEffect(() => { if (!API) { setDbg('API ERROR: VITE_API_URL is not set in this build (set it, then redeploy)'); return } const load = () => fetch(`${API}/api/projects`).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json() }).then((l: any[]) => { setDbg(`API ok: ${API} · ${l.length} websites`); return l.length && setProjects(l.map((x, i) => ({ s: String(x.id), n: x.title, cat: x.category, url: x.url, d: x.description, k: KINDS[i % 5], big: !!x.featured, cta: x.featured ? 'EXPLORE LIVE WEBSITE ↗' : 'VIEW LIVE WEBSITE ↗', shot: x.shot_url ? API + x.shot_url : undefined }))) }).catch(e => { console.warn('[CreavixWorld] backend unreachable:', API, e); setDbg(`API ERROR ${API}: ${e.message} (check CORS / https)`) }); load(); const t = setInterval(load, 20000); return () => clearInterval(t) }, [])
+  useEffect(() => { if (!API) return; const l = () => fetch(`${API}/api/reviews`).then(r => r.json()).then(setReviews).catch(() => {}); l(); const t = setInterval(l, 30000); return () => clearInterval(t) }, [])
   useEffect(() => { const w = () => { go('contact'); setSt({ s: 'err', m: 'WhatsApp is not configured yet. Set VITE_WHATSAPP_NUMBER in .env, then rebuild.' }) }; addEventListener('wa-missing', w); const k = (e: KeyboardEvent) => e.key === 'Escape' && setModal(null); addEventListener('keydown', k); return () => { removeEventListener('wa-missing', w); removeEventListener('keydown', k) } }, [])
   useEffect(() => { // magnetic buttons
     if (!matchMedia('(pointer:fine)').matches) return
@@ -303,12 +326,13 @@ export default function App() {
         {big.map((p, i) => <article key={p.n} className={`pj-big ${i % 2 ? 'rev' : ''}`}>
           <Reveal><div className="txt"><span className="tag">FEATURED PROJECT</span><h3>{p.n.toUpperCase()}</h3><p className="mu">{p.cat}</p>
             <p style={{ margin: '16px 0', maxWidth: 480 }}>{p.d}</p><div className="cs">{p.pts?.map(t => <span key={t}>— {t}</span>)}</div>
-            <a className="fill" href={p.url} target="_blank" rel="noopener noreferrer" onMouseEnter={hover} onClick={click}>{p.cta}</a></div></Reveal>
+            <a className="fill" href={p.url} target="_blank" rel="noopener noreferrer" onMouseEnter={hover} onClick={click}>{p.cta}</a><ProjectReviews list={reviews.filter(r => String(r.project_id) === p.s)} /></div></Reveal>
           <Reveal d={.15}><Mock p={p} open={setModal} /></Reveal></article>)}
         <div className="small">{small.map((p, i) => <Reveal key={p.n} d={i * .1}><div><Mock p={p} open={setModal} /><h3>{p.n}</h3><span className="tag">{p.cat}</span><p>{p.d}</p>
-          <a className="ac" href={p.url} target="_blank" rel="noopener noreferrer" onMouseEnter={hover} onClick={click}>{p.cta}</a></div></Reveal>)}</div>
+          <a className="ac" href={p.url} target="_blank" rel="noopener noreferrer" onMouseEnter={hover} onClick={click}>{p.cta}</a><ProjectReviews list={reviews.filter(r => String(r.project_id) === p.s)} /></div></Reveal>)}</div>
       </section>
 
+      <StatsStrip n={projects.length} reviews={reviews} />
       <section id="services" className="w">
         <Reveal><h2>From ideas<br />to digital reality.</h2></Reveal>
         <div className="sv">{SERVICES.map(([t, d], i) => <button key={t} aria-expanded={open === i} onMouseEnter={hover} onClick={() => { setOpen(open === i ? null : i); click() }}>
@@ -325,7 +349,7 @@ export default function App() {
         <div className="pr" ref={prRef}>{STEPS.map(([t, d], i) => <div key={t}><span className="tag">0{i + 1}</span><h3>{t}</h3><p>{d}</p></div>)}</div>
       </section>
 
-      <Reviews />
+      <Reviews list={reviews} projects={projects} />
       <section id="contact" className="w">
         <Reveal><h2>Let’s build<br />something<br /><span className="ac">amazing.</span></h2><p className="d" style={{ marginTop: 24, fontSize: 20 }}>LET’S DISCUSS YOUR WEBSITE PROJECT.</p><Socials btn /></Reveal>
         <form ref={formRef} onSubmit={submit} noValidate aria-label="Contact form">
