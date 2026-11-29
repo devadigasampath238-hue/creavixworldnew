@@ -106,7 +106,9 @@ def send_otp(code):  # returns (ok, reason). Timeouts are short because Vercel s
     to = os.getenv('NOTIFY_TO', 'teamcreavixworld.org@gmail.com'); text = f'Your CreavixWorld admin login code is {code}. It expires in 5 minutes. If this was not you, change ADMIN_PASSWORD now.'; why = []
     if not os.getenv('OTP_SKIP_FORMSPREE'):
         try:
-            req = urllib.request.Request(os.getenv('FORMSPREE_OTP_URL', 'https://formspree.io/f/mqppovvy'), json.dumps({'email': to, '_subject': 'CreavixWorld admin login code', 'message': text}).encode(), {'Content-Type': 'application/json', 'Accept': 'application/json'})
+            req = urllib.request.Request(os.getenv('FORMSPREE_OTP_URL', 'https://formspree.io/f/mqppovvy'), json.dumps({'email': to, '_subject': 'CreavixWorld admin login code', 'message': text}).encode(), {'Content-Type': 'application/json', 'Accept': 'application/json',
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',  # Cloudflare (Formspree) blocks the default Python signature with error 1010
+                'Origin': (os.getenv('FRONTEND_ORIGIN') or 'https://creavixworldnew.vercel.app').split(',')[0].strip().rstrip('/')})
             r = urllib.request.urlopen(req, timeout=4)
             if r.status < 300: return True, ''
             why.append(f'Formspree HTTP {r.status}')
@@ -124,11 +126,13 @@ def send_otp(code):  # returns (ok, reason). Timeouts are short because Vercel s
 
 @app.get('/api/admin/captcha')
 def captcha():  # built-in math captcha, signed so no server state is needed; single use, valid 5 minutes
+    if not os.getenv('ADMIN_REQUIRE_CAPTCHA'): return jsonify(off=True)  # captcha is optional
     a, c, op = secrets.randbelow(9) + 1, secrets.randbelow(9) + 1, secrets.choice('+-×')
     ans = a + c if op == '+' else a - c if op == '-' else a * c
     exp, nonce = int(time.time()) + 300, secrets.token_hex(6)
     return jsonify(q=f'{a} {op} {c}', token=f'{exp}.{nonce}.{sign(f"cap{exp}.{nonce}:{ans}")}')
 def captcha_ok(d):
+    if not os.getenv('ADMIN_REQUIRE_CAPTCHA'): return True
     sec = os.getenv('TURNSTILE_SECRET')  # Cloudflare Turnstile when configured, otherwise the built-in captcha
     if sec:
         try:
@@ -151,8 +155,9 @@ def login():
     user = os.getenv('ADMIN_USERNAME', 'admin').strip().lower()
     good_u = hmac.compare_digest(str(d.get('username', '')).strip().lower().encode(), user.encode()); good_p = bool(pw) and hmac.compare_digest(str(d.get('password', '')).encode(), pw.encode())
     if not (good_u and good_p): fail(); return jsonify(error='Wrong username or password.'), 401
-    if os.getenv('ADMIN_OTP_DISABLED'): return jsonify(token=make_token())  # emergency switch if email delivery breaks
-    if os.getenv('ADMIN_TOTP_SECRET'): return jsonify(challenge=-1, method='totp')  # authenticator app, no email needed
+    if not os.getenv('ADMIN_REQUIRE_OTP'): return jsonify(token=make_token())  # the code step is optional: set ADMIN_REQUIRE_OTP=1 to turn it on
+    if os.getenv('ADMIN_TOTP_SECRET'):  # authenticator app; the challenge proves the password step was passed
+        exp = int(time.time()) + 300; return jsonify(challenge=f'{exp}.{sign("pre" + str(exp))}', method='totp')
     code = f'{secrets.randbelow(10 ** 6):06d}'
     cid = db('insert into admin_otps(code_hash,expires) values(?,?)', (sign('otp' + code), int(time.time()) + 300))
     ok, why = send_otp(code)
@@ -162,8 +167,11 @@ def login():
 def verify():
     d = request.json or {}
     if locked(): return jsonify(error='Too many attempts. Try again in 15 minutes.'), 429
-    sec, otp = os.getenv('ADMIN_TOTP_SECRET'), str(d.get('otp', '')).strip()
-    if sec and str(d.get('challenge')) == '-1':
+    if not os.getenv('ADMIN_REQUIRE_OTP'): return jsonify(error='Code login is turned off.'), 400
+    sec, otp, ch = os.getenv('ADMIN_TOTP_SECRET'), str(d.get('otp', '')).strip(), str(d.get('challenge'))
+    if sec and '.' in ch:
+        exp, _, sg = ch.partition('.')
+        if not (exp.isdigit() and int(exp) > time.time() and hmac.compare_digest(sg, sign('pre' + exp))): fail(); return jsonify(error='Session expired. Sign in again.'), 401
         for k in (-1, 0, 1):  # allow 30s clock drift
             step = int(time.time() // 30) + k
             if hmac.compare_digest(totp(sec, step * 30), otp):
@@ -381,7 +389,7 @@ def describe_route():
 @app.get('/', strict_slashes=False)
 @app.get('/admin', strict_slashes=False)
 def admin_page():
-    key = os.getenv('TURNSTILE_SITEKEY', '') if os.getenv('TURNSTILE_SECRET') else ''
+    key = os.getenv('TURNSTILE_SITEKEY', '') if os.getenv('TURNSTILE_SECRET') and os.getenv('ADMIN_REQUIRE_CAPTCHA') else ''
     return Response((BASE / 'admin.html').read_text(encoding='utf-8').replace('__TURNSTILE_SITEKEY__', key), mimetype='text/html', headers={'Cache-Control': 'no-store'})
 @app.get('/favicon.ico')
 def favicon(): return '', 204

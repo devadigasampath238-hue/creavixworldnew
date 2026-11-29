@@ -60,13 +60,13 @@ if(a=='ed'){const p=D.p.find(x=>x.id==id),f=$('#ef');eid=id;f.title.value=p.titl
 load()}
 $('#ef').onsubmit=async e=>{e.preventDefault();const f=$('#ef');await api('PATCH','/api/projects/'+eid,{title:f.title.value,url:f.url.value,category:f.category.value,description:f.description.value,featured:f.featured.checked?1:0});dg.close();toast('Saved');load()};
 document.querySelectorAll('aside [data-t]').forEach(b=>b.onclick=()=>{tab=sessionStorage.tab=b.dataset.t;load()});
-const SITEKEY='__TURNSTILE_SITEKEY__',TS=SITEKEY&&!SITEKEY.startsWith('__');let ct='';
+const SITEKEY='__TURNSTILE_SITEKEY__',TS=SITEKEY&&!SITEKEY.startsWith('__');let ct='',capOff=false;
 async function cap(){const c=$('#cap');if(TS){if(!window.turnstile){const s=document.createElement('script');s.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';s.onload=cap;document.head.appendChild(s);return}c.innerHTML='';window.turnstile.render(c,{sitekey:SITEKEY});return}
-try{const r=await fetch('/api/admin/captcha').then(x=>x.json());ct=r.token;c.innerHTML=`<label class=mu>Captcha: what is ${esc(r.q)} ?</label><input id=ca inputmode=numeric autocomplete=off placeholder="Your answer">`}catch{c.textContent='Captcha could not load. Refresh the page.'}}
+try{const r=await fetch('/api/admin/captcha').then(x=>x.json());if(r.off){capOff=true;c.style.display='none';return}ct=r.token;c.innerHTML=`<label class=mu>Captcha: what is ${esc(r.q)} ?</label><input id=ca inputmode=numeric autocomplete=off placeholder="Your answer">`}catch{c.textContent='Captcha could not load. Refresh the page.'}}
 $('#lf').onsubmit=async e=>{e.preventDefault();const le=$('#le'),pi=$('#pw'),post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(x=>x.json());le.textContent='';
 try{const r=ch?await post('/api/admin/verify',{challenge:ch,otp:pi.value}):await post('/api/admin/login',{username:$('#un').value,password:pi.value,captcha_token:ct,captcha_answer:$('#ca')?$('#ca').value:'',turnstile:TS&&window.turnstile?window.turnstile.getResponse():''});
 if(r.token){tok=sessionStorage.tok=r.token;return load()}
 if(r.challenge){ch=r.challenge;pi.value='';$('#un').style.display=$('#cap').style.display='none';pi.type='text';pi.placeholder=r.method=='totp'?'6-digit authenticator code':'6-digit code from your email';pi.inputMode='numeric';pi.autocomplete='one-time-code';$('#lb').textContent='Verify code';le.textContent=r.method=='totp'?'Enter the 6-digit code from your authenticator app.':'A login code was sent to your admin email.';return pi.focus()}
-le.textContent=r.error||'Sign-in failed';if(!ch)cap();if(/expired/i.test(r.error||'')&&ch){ch=0;$('#un').style.display='';$('#cap').style.display='grid';cap();pi.type='password';pi.value='';pi.placeholder='Admin password';$('#lb').textContent='Sign in'}}catch{le.textContent='Could not reach the server'}};
+le.textContent=r.error||'Sign-in failed';if(!ch)cap();if(/expired/i.test(r.error||'')&&ch){ch=0;$('#un').style.display='';$('#cap').style.display=capOff?'none':'grid';cap();pi.type='password';pi.value='';pi.placeholder='Admin password';$('#lb').textContent='Sign in'}}catch{le.textContent='Could not reach the server'}};
 if(tok)load();else cap();setInterval(()=>tok&&!dg.open&&document.activeElement.tagName!='INPUT'&&load(),30000);
 </script>
