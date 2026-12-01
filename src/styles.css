@@ -124,3 +124,15 @@ html,body{overflow-x:clip;max-width:100%}.hero,section{overflow-x:clip}
 .stars .off{color:#d8dbe6}.rv .tag{display:inline-block;margin-top:8px}
 .stx{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:20px;padding-block:48px;text-align:center}.stx b{display:block;font:700 clamp(36px,5vw,64px)/1 'Space Grotesk'}.stx span{color:var(--mu);font-size:14px}
 .rate{display:flex;gap:4px;margin-top:6px}.rate button{font-size:30px;line-height:1;color:#d8dbe6;transition:.15s;padding:0;border:0;background:none}.rate button.on{color:#f5a623;transform:scale(1.15)}
+
+.ls{position:relative;width:min(34vw,440px);aspect-ratio:1;margin:auto;display:grid;place-items:center}
+.ls-r{position:absolute;border-radius:50%;border:1px solid var(--bd)}.ls-r.a{inset:0;border-style:dashed;animation:rot 60s linear infinite}.ls-r.b{inset:14%;border-color:rgba(40,120,255,.25)}
+.ls-f{animation:fl 6s ease-in-out infinite}.ls-c{border-radius:36px;box-shadow:0 40px 100px rgba(40,120,255,.28)}.ls-c .logo{border-radius:36px;display:block}
+@media(max-width:900px){.ls{width:min(70vw,300px)}}
+.fc{margin:0 0 28px;max-width:360px;border-radius:22px;overflow:hidden;background:#fff;border:1px solid var(--bd);box-shadow:0 24px 60px rgba(17,18,26,.12)}
+.fc img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;object-position:55% 18%}.fc figcaption{padding:14px 18px;display:grid;gap:2px}.fc span{color:var(--mu);font-size:14px}
+.soc [aria-label=Instagram]{color:#E1306C}.soc [aria-label=GitHub]{color:#111}.soc [aria-label=WhatsApp]{color:#25D366}
+.soc [aria-label=Instagram]:hover{background:#E1306C;color:#fff;border-color:#E1306C;box-shadow:0 8px 24px rgba(225,48,108,.35)}
+.soc [aria-label=GitHub]:hover{background:#111;color:#fff;border-color:#111;box-shadow:0 8px 24px rgba(17,17,17,.3)}
+.soc [aria-label=WhatsApp]:hover{background:#25D366;color:#fff;border-color:#25D366;box-shadow:0 8px 24px rgba(37,211,102,.4)}
+@media(min-width:601px){.cb-f{left:auto;right:20px;bottom:92px}.cb{left:auto;right:20px;bottom:156px}}

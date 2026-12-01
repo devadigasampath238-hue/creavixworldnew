@@ -3,7 +3,7 @@ import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import Lenis from 'lenis'
 import { useForm, ValidationError } from '@formspree/react'
 import { siGithub, siInstagram, siWhatsapp } from 'simple-icons'
-import { Volume2, VolumeX, Menu, X, Send, Sparkles } from 'lucide-react'
+import { Volume2, VolumeX, Menu, X, Send, MessageCircle } from 'lucide-react'
 
 /* ---------- sound (Web Audio, synthesized, off by default) ---------- */
 let ctx: AudioContext | null = null
@@ -45,7 +45,7 @@ const STACK = ['React', 'Next.js', 'JavaScript', 'Node.js', 'Express', 'MongoDB'
 const STEPS = [['Discover', 'Understand the business and objectives.'], ['Design', 'Create the visual direction and user experience.'], ['Develop', 'Build a responsive, functional website.'], ['Launch', 'Deploy, test, and optimize.'], ['Evolve', 'Improve and scale the experience.']]
 const API = ((import.meta.env.VITE_API_URL as string) || '').trim().replace(/\/+$/, '').replace(/^(?!https?:\/\/)(.+)$/, 'https://$1')
 const KINDS = ['fin', 'vid', 'food', 'erp', 'tmp']
-const WA = (import.meta.env.VITE_WHATSAPP_NUMBER as string) || ''
+const WA = (import.meta.env.VITE_WHATSAPP_NUMBER as string) || '919380916728'
 const FS = (import.meta.env.VITE_API_URL as string) || ''
 
 /* ---------- small pieces ---------- */
@@ -108,6 +108,11 @@ function Loader({ done }: { done: () => void }) {
   </motion.div>
 }
 
+function LogoStage() {
+  return <div className="ls" aria-hidden><div className="ls-r a" /><div className="ls-r b" />
+    <motion.div className="ls-c" initial={{ opacity: 0, scale: .85 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1, delay: .3, ease: [.2, .7, .2, 1] }}><div className="ls-f"><Logo h={220} /></div></motion.div></div>
+}
+const FounderCard = () => <figure className="fc"><img src="/sampath.jpg" alt="Sampath Devadiga" loading="lazy" /><figcaption><b>Sampath Devadiga</b><span>Developer & Founder, CreavixWorld</span></figcaption></figure>
 function BrandOrb() {
   const items = ['React', 'Next.js', 'Node.js', 'MongoDB', 'PostgreSQL', 'Java', 'Spring Boot', 'Flutter', 'Tailwind', 'Gemini AI']
   return <div className="orb" aria-hidden><div className="orb-r">{items.map((s, i) => <span key={s} style={{ '--a': `${i * 36}deg` } as React.CSSProperties}><b>{s}</b></span>)}</div><div className="orb-c"><Logo h={120} /></div></div>
@@ -128,10 +133,10 @@ function Planner() {
   }
   const discuss = () => { const ta = document.querySelector<HTMLTextAreaElement>('textarea[name=message]'); if (ta && plan) ta.value = `AI plan for: ${txt}\nPages: ${plan.pages.join(', ')}\nFeatures: ${plan.features.join(', ')}\nI’d like to discuss this website plan.`; document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }) }
   return <section id="planner" className="w">
-    <Reveal><span className="tag">✨ AI WEBSITE PLANNER</span><h2>Imagine your business online.</h2><p className="mu" style={{ marginTop: 12, maxWidth: 560 }}>Describe your business and our AI drafts a website plan in seconds. It’s a starting point: Sampath confirms scope and pricing personally.</p></Reveal>
+    <Reveal><span className="tag">WEBSITE PLANNER</span><h2>Let’s plan your website.</h2><p className="mu" style={{ marginTop: 12, maxWidth: 560 }}>Tell me what your business does and get a quick draft of the pages and features your website could have. It’s only a starting point. I’ll go through it with you myself and confirm the scope and price.</p></Reveal>
     <div className="pl"><div className="pl-in"><textarea value={txt} onChange={e => setTxt(e.target.value)} maxLength={400} rows={4} placeholder="e.g. A family restaurant in Udupi that wants online table booking and a digital menu" aria-label="Describe your business" />
       <div className="pl-ch">{IDEAS.map(x => <button key={x} onClick={() => { setTxt(x); run(x) }}>{x}</button>)}</div>
-      <button className="fill" onClick={() => run()} disabled={busy}>{busy ? 'THINKING…' : 'GENERATE MY WEBSITE PLAN ✨'}</button>{err && <div className="er" role="alert">{err}</div>}</div>
+      <button className="fill" onClick={() => run()} disabled={busy}>{busy ? 'THINKING…' : 'GET A DRAFT PLAN'}</button>{err && <div className="er" role="alert">{err}</div>}</div>
       {busy && <div className="pl-out sk" aria-label="Generating"><i /><i /><i /><i /><i /></div>}
       {plan && !busy && <motion.div className="pl-out" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
         <p>{plan.summary}</p>
@@ -157,11 +162,11 @@ function Chatbot() {
     setBusy(false)
   }
   return <>
-    <button className="cb-f" onClick={() => { setOpen(!open); click() }} aria-label={open ? 'Close assistant' : 'Open assistant'} aria-expanded={open}>{open ? <X size={20} /> : <Sparkles size={20} />}<span>{open ? 'Close' : 'Ask AI'}</span></button>
+    <button className="cb-f" onClick={() => { setOpen(!open); click() }} aria-label={open ? 'Close assistant' : 'Open assistant'} aria-expanded={open}>{open ? <X size={20} /> : <MessageCircle size={20} />}<span>{open ? 'Close' : 'Chat'}</span></button>
     <AnimatePresence>{open && <motion.div className="cb" role="dialog" aria-label="CreavixWorld assistant" initial={{ opacity: 0, y: 20, scale: .96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: .96 }} transition={{ duration: .25 }}>
-      <div className="cb-h"><Logo h={36} /><div><b>CreavixWorld Assistant</b><small>Powered by Gemini · services, projects, pricing help</small></div></div>
+      <div className="cb-h"><Logo h={36} /><div><b>Quick questions</b><small>Automated assistant · Sampath replies personally on WhatsApp</small></div></div>
       <div className="cb-b" data-lenis-prevent>
-        <div className="cb-m bot">Hi! I’m the CreavixWorld assistant. Ask me about our services, our projects, or how to start your website.</div>
+        <div className="cb-m bot">Hi! I’m an automated assistant. I can answer quick questions about services and projects. For anything specific, message Sampath on WhatsApp.</div>
         {msgs.map((m, i) => <motion.div key={i} className={`cb-m ${m.role === 'user' ? 'me' : 'bot'}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>{m.text}</motion.div>)}
         {!msgs.length && <div className="cb-q">{QUICK.map(q => <button key={q} onClick={() => send(q)}>{q}</button>)}</div>}
         {busy && <div className="cb-m bot cb-t" aria-label="Typing"><i /><i /><i /></div>}<div ref={end} /></div>
@@ -313,12 +318,12 @@ export default function App() {
         <div>
           <div className="badge"><i />AVAILABLE FOR WEB DEVELOPMENT PROJECTS</div>
           <h1>{hl.map((l, i) => <motion.span key={i} style={{ display: 'block', overflow: 'hidden' }}><motion.span style={{ display: 'block' }} initial={rm ? false : { y: '110%' }} animate={{ y: 0 }} transition={{ delay: (intro ? 1.6 : .1) + i * .12, duration: .9, ease: [.2, .7, .2, 1] }} className="">{l}</motion.span></motion.span>)}</h1>
-          <p>I’m a developer and creator behind CreavixWorld, building modern websites and digital experiences that help businesses stand out in the digital world.</p>
+          <p>I’m Sampath, a developer, and CreavixWorld is the name I work under. I build websites for real businesses: a hotel, a temple, a financial services company and more.</p>
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
             <a className="fill" href="#work" onMouseEnter={hover} onClick={e => { e.preventDefault(); go('work') }}>EXPLORE MY WORK ↘</a>
-            <a className="ghost" href="#contact" onMouseEnter={hover} onClick={e => { e.preventDefault(); go('contact') }}>LET’S BUILD SOMETHING ↗</a><a className="ghost" href="#planner" onMouseEnter={hover} onClick={e => { e.preventDefault(); go('planner') }}>✨ PLAN MY WEBSITE WITH AI</a></div><Socials />
+            <a className="ghost" href="#contact" onMouseEnter={hover} onClick={e => { e.preventDefault(); go('contact') }}>LET’S BUILD SOMETHING ↗</a><a className="ghost" href="#planner" onMouseEnter={hover} onClick={e => { e.preventDefault(); go('planner') }}>PLAN MY WEBSITE</a></div><Socials />
         </div>
-        <Portrait />
+        <LogoStage />
       </section>
 
       <div className="mq" aria-hidden><div>{[...STACK, ...STACK].map((s, i) => <span key={i}>{s}</span>)}</div></div>
@@ -343,10 +348,10 @@ export default function App() {
       <Planner />
       <section id="about" className="w">
         <Reveal><h2>Sampath Devadiga</h2><p className="mu" style={{ marginTop: 12 }}>Developer & Founder of CreavixWorld</p></Reveal>
-        <div className="ab"><Reveal><p>I’m a passionate developer focused on building modern, visually engaging, and functional digital experiences.</p>
-          <p>From business websites to full-stack applications, I transform ideas into digital products that combine thoughtful design with powerful technology.</p>
-          <p>My mission is to help businesses establish a strong digital presence through exceptional website development.</p></Reveal>
-          <Reveal d={.1}><BrandOrb /><div className="st" style={{ marginTop: 32 }}>{STACK.map(s => <span key={s}>{s}</span>)}</div><Socials btn /></Reveal></div>
+        <div className="ab"><Reveal><p>I’m Sampath. I build websites and web apps, and CreavixWorld is the name I do it under.</p>
+          <p>My recent work includes a financial services website, a restaurant, a temple and a student ERP. Every site starts with a conversation about what the business actually needs.</p>
+          <p>If you’re thinking about a website, message me on WhatsApp and tell me about it. I reply myself.</p></Reveal>
+          <Reveal d={.1}><FounderCard /><div className="st" style={{ marginTop: 32 }}>{STACK.map(s => <span key={s}>{s}</span>)}</div><Socials btn /></Reveal></div>
         <div className="pr" ref={prRef}>{STEPS.map(([t, d], i) => <div key={t}><span className="tag">0{i + 1}</span><h3>{t}</h3><p>{d}</p></div>)}</div>
       </section>
 
