@@ -12,18 +12,32 @@ app = Flask(__name__, static_folder='static'); _o = [o.strip().rstrip('/') for o
 CORS(app, origins='*' if '*' in _o else _o + ['http://localhost:5173'])
 
 DATABASE_URL = os.getenv('DATABASE_URL', ''); PG = DATABASE_URL.startswith('postgres')
-if PG: import psycopg2, psycopg2.extras
+if PG:
+    import psycopg2, psycopg2.extras
+_conn = None; _lk = threading.Lock()
+def pgc():
+    global _conn
+    if _conn is None or _conn.closed:
+        _conn = psycopg2.connect(DATABASE_URL, connect_timeout=8, keepalives=1, keepalives_idle=30); _conn.autocommit = True
+    return _conn
 
 def db(sql, a=(), one=False):
-    ins = sql.lstrip()[:6].lower() == 'insert'
-    if PG:  # Supabase Postgres (use the pooler connection string on Vercel)
-        c = psycopg2.connect(DATABASE_URL, connect_timeout=10)
-        try:
-            with c, c.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                cur.execute(sql.replace('?', '%s') + (' returning id' if ins else ''), a)
-                if ins: return cur.fetchone()['id']
-                rows = [dict(r) for r in cur.fetchall()] if cur.description else []
-        finally: c.close()
+    global _conn
+    ins = sql.lstrip()[:6].lower() == 'insert' and ' on conflict' not in sql.lower()  # upserts (visit counter) have no id column
+    if PG:  # Supabase Postgres: one connection is reused, which avoids a slow reconnect on every query
+        with _lk:
+            for attempt in (0, 1):
+                try:
+                    with pgc().cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                        cur.execute(sql.replace('?', '%s') + (' returning id' if ins else ''), a)
+                        if ins: return cur.fetchone()['id']
+                        rows = [dict(r) for r in cur.fetchall()] if cur.description else []
+                    break
+                except (psycopg2.OperationalError, psycopg2.InterfaceError):
+                    try: _conn.close()
+                    except Exception: pass
+                    _conn = None
+                    if attempt: raise
     else:
         with sqlite3.connect(DB) as c:
             c.row_factory = sqlite3.Row; cur = c.execute(sql, a); rows = [dict(r) for r in cur.fetchall()]; c.commit()
@@ -31,6 +45,10 @@ def db(sql, a=(), one=False):
     return (rows[0] if rows else None) if one else rows
 
 def init():
+    try:  # one quick query; if everything exists, skip the setup work
+        row = db('select (select count(*) from projects) as p, (select count(*) from hits) as h, (select count(*) from auth_fails) as a, (select count(project_id) from reviews) as r, (select count("read") from enquiries) as e, (select count(*) from admin_otps) as o', one=True)
+        if row and row['p']: return
+    except Exception: pass
     pk = 'serial primary key' if PG else 'integer primary key'
     now = "(to_char(now() at time zone 'utc','YYYY-MM-DD HH24:MI:SS'))" if PG else 'current_timestamp'
     db(f'create table if not exists projects(id {pk}, title text, url text, category text, description text, featured integer default 0, "position" integer default 0, shot text, created text default {now})')
@@ -38,12 +56,13 @@ def init():
     db(f'create table if not exists enquiries(id {pk}, name text, email text, business text, type text, budget text, message text, emailed integer default 0, "read" integer default 0, created text default {now})')
     db(f'create table if not exists admin_otps(id {pk}, code_hash text, expires integer, attempts integer default 0, used integer default 0)')
     db(f'create table if not exists auth_fails(id {pk}, ip text, ts integer)')
+    db('create table if not exists hits(day text primary key, n integer default 0)')
     try: db('alter table reviews add column project_id integer')
     except Exception: pass
     try: db('alter table enquiries add column "read" integer default 0')  # older SQLite files
     except Exception: pass
     if PG:  # lock the tables so the public Supabase key cannot read/write them; only this backend can
-        for t in ('projects', 'reviews', 'enquiries', 'admin_otps', 'auth_fails'): db(f'alter table {t} enable row level security')
+        for t in ('projects', 'reviews', 'enquiries', 'admin_otps', 'auth_fails', 'hits'): db(f'alter table {t} enable row level security')
     if not db('select 1 from projects limit 1'):
         for i, (t, u, c, d, f) in enumerate([
             ('Trust Credit Solutions', 'https://trustcreditsolutions.in/', 'Financial Services Website', 'A professional financial services website designed to present business information, financial services, and customer inquiry functionality.', 1),
@@ -53,6 +72,11 @@ def init():
             ('Sri Bramhalingeshwar Temple', 'https://devadigasampath238-hue.github.io/SriBramhaLingeshwara/', 'Temple Website', 'A digital temple website showcasing temple information and seva-related features.', 0)]):
             shoot_async(db('insert into projects(title,url,category,description,featured,"position") values(?,?,?,?,?,?)', (t, u, c, d, f, i)), u)
 
+def microlink_url(url):  # asks the screenshot service once and returns its image URL
+    try:
+        d = json.load(urllib.request.urlopen(urllib.request.Request('https://api.microlink.io/?url=' + urllib.parse.quote(url, safe='') + '&screenshot=true&meta=false&viewport.width=1440&viewport.height=900', headers={'User-Agent': 'Mozilla/5.0'}), timeout=9))
+        return ((d.get('data') or {}).get('screenshot') or {}).get('url')
+    except Exception as e: print('microlink failed', e)
 PENDING = set()
 def fallback(pid, url):  # no browser needed: fetch a real screenshot from a public screenshot service
     import urllib.request, urllib.parse
@@ -65,7 +89,11 @@ def fallback(pid, url):  # no browser needed: fetch a real screenshot from a pub
                 (SHOTS / f'{pid}.{ext}').write_bytes(data); return f'{pid}.{ext}'
         except Exception as e: print('fallback failed', api[:40], e)
 def shoot(pid, url):  # real screenshot of the live site (works even when iframes are blocked)
-    if os.getenv('NO_SHOTS') or os.getenv('VERCEL'): PENDING.discard(pid); return  # Vercel can't run a browser; the site shows live previews instead
+    if os.getenv('NO_SHOTS'): PENDING.discard(pid); return
+    if os.getenv('VERCEL'):  # no browser on Vercel: get the image URL from a screenshot service once and keep it in the database
+        u = microlink_url(url)
+        if u: db('update projects set shot=? where id=?', (u, pid))
+        PENDING.discard(pid); return
     with lock:
         name = None
         try:
@@ -92,10 +120,10 @@ def admin():
     except Exception: return False
 def need_admin(): return None if admin() else (jsonify(error='unauthorized'), 401)
 def client_ip(): return request.headers.get('X-Forwarded-For', request.remote_addr or '').split(',')[0].strip()
-def locked():  # 6 failed attempts per IP in 15 minutes => locked out
-    db('delete from auth_fails where ts < ?', (int(time.time()) - 900,))
-    return db('select count(*) as n from auth_fails where ip=?', (client_ip(),), one=True)['n'] >= 6
-def fail(): db('insert into auth_fails(ip,ts) values(?,?)', (client_ip(), int(time.time())))
+def locked():  # 6 failed attempts per IP in 15 minutes => locked out (one query)
+    return db('select count(*) as n from auth_fails where ip=? and ts>?', (client_ip(), int(time.time()) - 900), one=True)['n'] >= 6
+def fail():
+    db('insert into auth_fails(ip,ts) values(?,?)', (client_ip(), int(time.time()))); db('delete from auth_fails where ts<?', (int(time.time()) - 900,))
 
 def totp(secret, t=None):  # standard 6-digit authenticator-app code (RFC 6238)
     key = base64.b32decode(secret.upper().replace(' ', ''), casefold=True)
@@ -197,7 +225,7 @@ def check(): return jsonify(origin=request.headers.get('Origin'), allowed=_o)  #
 def health(): return jsonify(ok=True, db='postgres' if PG else 'sqlite')
 @app.get('/api/projects')
 def projects():
-    return jsonify([{**p, 'shot_url': f"/static/shots/{p['shot']}" if p['shot'] else None} for p in db('select * from projects order by "position",id')])
+    return jsonify([{**p, 'shot_url': (p['shot'] if p['shot'].startswith('http') else f"/static/shots/{p['shot']}") if p['shot'] else None} for p in db('select * from projects order by "position",id')])
 @app.post('/api/projects')
 def add_project():
     if (e := need_admin()): return e
@@ -213,7 +241,7 @@ def add_project():
 def refresh(i):
     if (e := need_admin()): return e
     p = db('select url from projects where id=?', (i,), one=True)
-    if p: shoot_async(i, p['url'])
+    if p: shoot(i, p['url']) if os.getenv('VERCEL') else shoot_async(i, p['url'])
     return jsonify(ok=True)
 @app.delete('/api/projects/<int:i>')
 def del_project(i):
@@ -385,6 +413,28 @@ def describe_route():
     try: return jsonify(describe(t, u, clean('category', 80)))
     except Exception as e: print('describe failed', e); return jsonify(error=str(e) if 'GEMINI_API_KEY' in str(e) else 'AI request failed. Check the key and server log.'), 502
 
+@app.after_request
+def cache_headers(r):  # public lists are cached at Vercel's edge for 20s so the site answers instantly; everything else is never cached
+    if request.method == 'GET' and request.path in ('/api/projects', '/api/reviews') and r.status_code == 200: r.headers['Cache-Control'] = 'public, s-maxage=20, stale-while-revalidate=120'
+    elif request.path.startswith('/api/'): r.headers['Cache-Control'] = 'no-store'
+    return r
+
+@app.post('/api/hit')
+def hit():  # privacy-friendly visit counter: one number per day, no personal data
+    db('insert into hits(day,n) values(?,1) on conflict(day) do update set n = hits.n + 1', (time.strftime('%Y-%m-%d', time.gmtime()),)); return '', 204
+@app.get('/api/admin/stats')
+def stats():
+    if (e := need_admin()): return e
+    return jsonify(db('select day,n from hits order by day desc limit 14')[::-1])
+@app.post('/api/admin/draft-reply')
+def draft_reply():
+    if (e := need_admin()): return e
+    try: row = db('select * from enquiries where id=?', (int((request.json or {}).get('id', 0)),), one=True)
+    except Exception: row = None
+    if not row: return jsonify(error='Enquiry not found.'), 404
+    try: return jsonify(draft=gem('Write a short, warm, professional email reply (max 120 words, plain text, no subject line) from Sampath Devadiga of CreavixWorld to this website enquiry. Do not promise prices, deadlines or results; say you will confirm details after a short call or WhatsApp chat. Sign off as Sampath Devadiga, CreavixWorld. Enquiry details: sender ' + str(row['name']) + ' | business ' + str(row['business'] or 'not given') + ' | project type ' + str(row['type']) + ' | budget ' + str(row['budget']) + ' | message: ' + str(row['message'])))
+    except Exception as e: print('draft failed', e); return jsonify(error='AI draft failed: ' + str(e)[:150]), 502
+
 # The dashboard is served at both / and /admin (with or without a trailing slash).
 @app.get('/', strict_slashes=False)
 @app.get('/admin', strict_slashes=False)
@@ -394,5 +444,6 @@ def admin_page():
 @app.get('/favicon.ico')
 def favicon(): return '', 204
 init()
-for _p in db('select id,url from projects where shot is null'): shoot_async(_p['id'], _p['url'])  # retry any missing previews on start
+if not os.getenv('VERCEL'):
+    for _p in db('select id,url from projects where shot is null'): shoot_async(_p['id'], _p['url'])  # retry any missing previews on start
 if __name__ == '__main__': app.run(port=int(os.getenv('PORT', 5000)), debug=True)
