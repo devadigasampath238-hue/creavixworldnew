@@ -108,9 +108,27 @@ function Loader({ done }: { done: () => void }) {
   </motion.div>
 }
 
-function LogoStage() {
-  return <div className="ls" aria-hidden><div className="ls-r a" /><div className="ls-r b" />
-    <motion.div className="ls-c" initial={{ opacity: 0, scale: .85 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1, delay: .3, ease: [.2, .7, .2, 1] }}><div className="ls-f"><Logo h={220} /></div></motion.div></div>
+function HeroVideo() {
+  const vid = useRef<HTMLVideoElement>(null), rm = useReducedMotion()
+  const [playing, setPlaying] = useState(false), [muted, setMuted] = useState(true), [bad, setBad] = useState(false)
+  const toggle = () => { const v = vid.current; if (!v) return; v.paused ? v.play().catch(() => {}) : v.pause(); click() }
+  const mute = () => { const v = vid.current; if (!v) return; v.muted = !v.muted; setMuted(v.muted); if (!v.muted && v.paused) v.play().catch(() => {}); click() }
+  const full = () => { const v = vid.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null; if (!v) return; v.requestFullscreen ? v.requestFullscreen().catch(() => {}) : v.webkitEnterFullscreen?.() }
+  if (bad) return <div className="ls" aria-hidden><div className="ls-r a" /><div className="ls-r b" /><div className="ls-c"><div className="ls-f"><Logo h={220} /></div></div></div>
+  return <motion.div className="hv" initial={{ opacity: 0, scale: .9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1, delay: .3, ease: [.2, .7, .2, 1] }}>
+    <div className="hv-ring" aria-hidden />
+    <div className="hv-f">
+      <video ref={vid} src="/creavix-film.mp4" poster="/creavix-film-poster.jpg" autoPlay={!rm} muted loop playsInline preload="auto" aria-label="CreavixWorld intro video"
+        onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => setBad(true)} onClick={toggle} />
+      {!playing && <button className="hv-pl" onClick={toggle} aria-label="Play video"><Play size={30} fill="currentColor" /></button>}
+      <div className="hv-ct">
+        <button onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}>{playing ? <Pause size={16} /> : <Play size={16} />}</button>
+        <button onClick={mute} aria-label={muted ? 'Turn sound on' : 'Mute'}>{muted ? <VolumeX size={16} /> : <Volume2 size={16} />}</button>
+        <button onClick={full} aria-label="Fullscreen"><Maximize size={16} /></button>
+      </div>
+    </div>
+    <p className="hv-h">{muted ? 'Tap the speaker for sound' : 'Sound on'}</p>
+  </motion.div>
 }
 const FounderCard = () => <figure className="fc"><img src="/sampath.jpg" alt="Sampath Devadiga" loading="lazy" /><figcaption><b>Sampath Devadiga</b><span>Developer & Founder, CreavixWorld</span></figcaption></figure>
 function BrandOrb() {
@@ -414,7 +432,7 @@ export default function App() {
             <a className="fill" href="#work" onMouseEnter={hover} onClick={e => { e.preventDefault(); go('work') }}>EXPLORE MY WORK ↘</a>
             <a className="ghost" href="#contact" onMouseEnter={hover} onClick={e => { e.preventDefault(); go('contact') }}>LET’S BUILD SOMETHING ↗</a><a className="ghost" href="#planner" onMouseEnter={hover} onClick={e => { e.preventDefault(); go('planner') }}>PLAN MY WEBSITE</a></div><Socials />
         </div>
-        <LogoStage />
+        <HeroVideo />
       </section>
 
       <div className="mq" aria-hidden><div>{[...STACK, ...STACK].map((s, i) => <span key={i}>{s}</span>)}</div></div>
@@ -430,7 +448,6 @@ export default function App() {
       </section>
 
       <StatsStrip n={projects.length} reviews={reviews} />
-      <Film />
       <section id="services" className="w">
         <Reveal><h2>From ideas<br />to digital reality.</h2></Reveal>
         <div className="sv">{SERVICES.map(([t, d], i) => <button key={t} aria-expanded={open === i} onMouseEnter={hover} onClick={() => { setOpen(open === i ? null : i); click() }}>
