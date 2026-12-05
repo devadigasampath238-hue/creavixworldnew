@@ -113,7 +113,7 @@ function LogoStage() {
   return <div className="ls" aria-hidden><div className="ls-r a" /><div className="ls-r b" />
     <motion.div className="ls-c" initial={{ opacity: 0, scale: .85 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1, delay: .3, ease: [.2, .7, .2, 1] }}><div className="ls-f"><Logo h={220} /></div></motion.div></div>
 }
-const FounderCard = () => <figure className="fc"><img src="/sampath.jpg" alt="Sampath Devadiga" loading="lazy" /><figcaption><b>Sampath Devadiga</b><span>Developer & Founder, CreavixWorld</span></figcaption></figure>
+const FounderCard = () => <figure className="fc2"><Portrait small /><figcaption><b>Sampath Devadiga</b><span>Developer & Founder, CreavixWorld</span></figcaption></figure>
 function BrandOrb() {
   const items = ['React', 'Next.js', 'Node.js', 'MongoDB', 'PostgreSQL', 'Java', 'Spring Boot', 'Flutter', 'Tailwind', 'Gemini AI']
   return <div className="orb" aria-hidden><div className="orb-r">{items.map((s, i) => <span key={s} style={{ '--a': `${i * 36}deg` } as React.CSSProperties}><b>{s}</b></span>)}</div><div className="orb-c"><Logo h={120} /></div></div>
@@ -449,7 +449,7 @@ export default function App() {
         <HeroVideo />
       </section>
 
-      <div className="mq" role="region" aria-label="Technologies I work with"><div>{[...TECH, ...TECH].map(([f, n], i) => <img key={i} src={`/tech/${f}.png`} alt={i < TECH.length ? n : ''} aria-hidden={i >= TECH.length} loading="lazy" draggable={false} />)}</div></div>
+      <div className="mq" role="region" aria-label="Technologies I work with"><div>{[...TECH, ...TECH].map(([f, n], i) => <img key={i} src={`/previews/${f}.png`} alt={i < TECH.length ? n : ''} aria-hidden={i >= TECH.length} loading="lazy" draggable={false} />)}</div></div>
       <section id="work" className="w" style={{ paddingBottom: 0 }}>
         <Reveal><h2>My work.<br />My digital craft.</h2><p className="mu" style={{ marginTop: 16 }}>Five live websites I built.</p></Reveal>
         {big.map((p, i) => <article key={p.n} className={`pj-big ${i % 2 ? 'rev' : ''}`}>
