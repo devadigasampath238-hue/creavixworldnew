@@ -243,3 +243,8 @@ footer.ft{position:relative;background:#05050b;color:#fff;border-top:0;padding:c
 .ft-up{border:1px solid rgba(255,255,255,.2);border-radius:99px;padding:8px 16px;color:#fff;transition:.2s}.ft-up:hover{background:var(--g);border-color:transparent}
 @media(max-width:900px){.ft-top{grid-template-columns:1fr}}
 @media(max-width:600px){.ft-cols{grid-template-columns:1fr 1fr}.ft-bot{justify-content:center;text-align:center}}
+/* ===== v4: planner example panel ===== */
+#planner{padding-bottom:clamp(40px,6vw,80px)}
+.pl-ex{border-style:dashed;border-color:#c9d3f5}
+.pl-ex-h{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px}
+.pl-ex-q{font:500 clamp(17px,1.6vw,21px)/1.4 'Space Grotesk',sans-serif;color:var(--tx)}

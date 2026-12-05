@@ -125,6 +125,7 @@ function BrandOrb() {
 }
 type Plan = { summary: string; pages: string[]; features: string[]; tech: string[]; next_step: string }
 const IDEAS = ['Restaurant in Udupi', 'Diagnostic centre', 'Real estate agency', 'Online clothing store', 'Coaching institute']
+const EX = { q: 'A family restaurant in Udupi that wants online table booking and a digital menu', pages: ['Home', 'Menu', 'Gallery', 'Book a table', 'Contact'], features: ['Online table booking', 'Digital menu', 'WhatsApp enquiry button', 'Map and directions'], tech: ['React', 'Tailwind CSS', 'Node.js'] }
 function Planner() {
   const [txt, setTxt] = useState(''), [busy, setBusy] = useState(false), [plan, setPlan] = useState<Plan | null>(null), [err, setErr] = useState('')
   const run = async (t = txt) => {
@@ -144,6 +145,12 @@ function Planner() {
       <div className="pl-ch">{IDEAS.map(x => <button key={x} onClick={() => { setTxt(x); run(x) }}>{x}</button>)}</div>
       <button className="fill" onClick={() => run()} disabled={busy}>{busy ? 'THINKING…' : 'GET A DRAFT PLAN'}</button>{err && <div className="er" role="alert">{err}</div>}</div>
       {busy && <div className="pl-out sk" aria-label="Generating"><i /><i /><i /><i /><i /></div>}
+      {!plan && !busy && <motion.div className="pl-out pl-ex" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
+        <div className="pl-ex-h"><span className="tag">EXAMPLE DRAFT</span><span className="mu">This is what your plan will look like</span></div>
+        <p className="pl-ex-q">“{EX.q}”</p>
+        {([['Pages', EX.pages], ['Key features', EX.features], ['Suggested tech', EX.tech]] as [string, string[]][]).map(([h, l]) => <div key={h}><b>{h}</b><div className="st">{l.map(x => <span key={x}>{x}</span>)}</div></div>)}
+        <p className="mu">Then I go through it with you personally on WhatsApp and confirm the scope and price.</p>
+        <div><button className="ghost" onClick={() => setTxt(EX.q)}>TRY THIS EXAMPLE</button></div></motion.div>}
       {plan && !busy && <motion.div className="pl-out" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
         <p>{plan.summary}</p>
         {([['Pages', plan.pages], ['Key features', plan.features], ['Suggested tech', plan.tech]] as [string, string[]][]).map(([h, l]) => <div key={h}><b>{h}</b><div className="st">{l.map((x, i) => <motion.span key={x} initial={{ opacity: 0, scale: .8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: i * .05 }}>{x}</motion.span>)}</div></div>)}
