@@ -146,20 +146,17 @@ html,body{overflow-x:clip;max-width:100%}.hero,section{overflow-x:clip}
 @keyframes glowp{to{box-shadow:0 30px 110px rgba(139,66,245,.45)}}
 
 /* ===== Hero rotator ===== */
-.rot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:18px 0 8px;font-size:15px;line-height:1.7}
-.rot-w{display:inline-block;min-width:20ch;overflow:hidden;height:1.9em;line-height:1.9em;vertical-align:middle}.rot-w b{display:block;font-weight:600;line-height:1.9em;padding-bottom:2px}
+.rot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:22px 0 4px;font-size:16px;line-height:1.7}
+.rot-w{display:inline-block;min-width:20ch;overflow:hidden;height:1.8em;line-height:1.8;vertical-align:middle}.rot-w b{display:block;font-weight:600;line-height:1.8}
 
-/* ===== Hero video (replaces logo stage) ===== */
-.hv{position:relative;width:100%;max-width:580px;margin:auto}
-.hv-ring{position:absolute;inset:-6% -4%;border-radius:36px;border:1px dashed rgba(40,120,255,.35);animation:fl 6s ease-in-out infinite;pointer-events:none}
-.hv-f{position:relative;aspect-ratio:16/10;border-radius:24px;overflow:hidden;background:#000;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 40px 100px rgba(40,120,255,.35);animation:fl 6s ease-in-out infinite}
-.hv-f video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;cursor:pointer}
-.hv-pl{position:absolute;top:50%;left:50%;width:72px;height:72px;margin:-36px;border-radius:50%;background:var(--g);color:#fff;display:grid;place-items:center;animation:wp2 2s infinite}.hv-pl svg{margin-left:3px}
-.hv-ct{position:absolute;right:12px;bottom:12px;display:flex;gap:4px;padding:5px 8px;border-radius:99px;background:rgba(10,10,20,.55);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.15)}
-.hv-ct button{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;color:#fff;transition:background .2s}.hv-ct button:hover{background:rgba(255,255,255,.2)}
-.hv-h{text-align:center;margin:18px 0 0;font-size:13px;color:var(--mu)}
-@keyframes wp2{to{box-shadow:0 0 0 28px rgba(40,120,255,0)}}
-@media(max-width:900px){.hv{max-width:100%}}
+/* ===== Hero video ===== */
+.hv{position:relative;width:min(42vw,620px);aspect-ratio:16/9;margin:auto;border-radius:24px;overflow:hidden;background:#000;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 40px 100px rgba(40,120,255,.35)}
+.hv video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;cursor:pointer}
+.hv .film-cap{bottom:62px;font-size:clamp(14px,1.7vw,24px)}
+.hv .film-pl{width:68px;height:68px;margin:-34px}
+.hv .film-ct{left:10px;right:10px;bottom:8px;padding:6px 12px}
+@media(max-width:900px){.hv{width:100%;margin-top:28px}}
+@media(max-width:600px){.hv .film-pl{width:56px;height:56px;margin:-28px}.hv .film-cap{bottom:54px}}
 
 /* ===== Brand film ===== */
 .film{position:relative;background:#05050b;color:#fff;overflow:hidden;padding-bottom:clamp(60px,9vw,120px)}
@@ -211,3 +208,10 @@ html,body{overflow-x:clip;max-width:100%}.hero,section{overflow-x:clip}
 .btt .bg{fill:none;stroke:transparent}.btt .fg{fill:none;stroke:var(--ac);stroke-width:2.5;stroke-linecap:round}
 .btt:hover{background:var(--g);color:#fff}
 @media(max-width:600px){.btt{right:84px;bottom:20px}}
+
+/* ===== Tech logo marquee ===== */
+.mq{padding:22px 0}
+.mq div{gap:18px;padding-right:18px;animation-duration:110s}
+.mq img{height:92px;width:auto;flex:none;border-radius:18px;box-shadow:0 10px 26px rgba(40,120,255,.18)}
+.mq:hover div{animation-play-state:paused}
+@media(max-width:600px){.mq img{height:72px}}

@@ -42,6 +42,7 @@ const SERVICES = [
   ['Website Redesign', 'Modernise an existing site without losing what works.'],
 ]
 const STACK = ['React', 'Next.js', 'JavaScript', 'Node.js', 'Express', 'MongoDB', 'PostgreSQL', 'Java', 'Spring Boot', 'Flutter', 'Tailwind CSS', 'Framer Motion']
+const TECH: [string, string][] = [['react', 'React'], ['nextjs', 'Next.js'], ['javascript', 'JavaScript'], ['typescript', 'TypeScript'], ['nodejs', 'Node.js'], ['express', 'Express'], ['mongodb', 'MongoDB'], ['postgresql', 'PostgreSQL'], ['mysql', 'MySQL'], ['firebase', 'Firebase'], ['java', 'Java'], ['springboot', 'Spring Boot'], ['python', 'Python'], ['cpp', 'C++'], ['c', 'C'], ['dart', 'Dart'], ['flutter', 'Flutter'], ['kotlin', 'Kotlin'], ['django', 'Django'], ['flask', 'Flask'], ['fastapi', 'FastAPI'], ['docker', 'Docker'], ['kubernetes', 'Kubernetes'], ['git', 'Git'], ['github', 'GitHub'], ['gitlab', 'GitLab'], ['vercel', 'Vercel'], ['netlify', 'Netlify'], ['render', 'Render'], ['aws', 'AWS'], ['azure', 'Azure'], ['gcp', 'Google Cloud'], ['html', 'HTML'], ['css', 'CSS'], ['tailwind', 'Tailwind CSS'], ['sass', 'Sass'], ['framer', 'Framer Motion'], ['vite', 'Vite'], ['figma', 'Figma'], ['postman', 'Postman'], ['vscode', 'VS Code'], ['jenkins', 'Jenkins'], ['jupyter', 'Jupyter'], ['matlab', 'MATLAB'], ['opencv', 'OpenCV'], ['tensorflow', 'TensorFlow'], ['pytorch', 'PyTorch'], ['sql', 'SQL']]
 const STEPS = [['Discover', 'Understand the business and objectives.'], ['Design', 'Create the visual direction and user experience.'], ['Develop', 'Build a responsive, functional website.'], ['Launch', 'Deploy, test, and optimize.'], ['Evolve', 'Improve and scale the experience.']]
 const API = ((import.meta.env.VITE_API_URL as string) || '').trim().replace(/\/+$/, '').replace(/^(?!https?:\/\/)(.+)$/, 'https://$1')
 const KINDS = ['fin', 'vid', 'food', 'erp', 'tmp']
@@ -108,27 +109,9 @@ function Loader({ done }: { done: () => void }) {
   </motion.div>
 }
 
-function HeroVideo() {
-  const vid = useRef<HTMLVideoElement>(null), rm = useReducedMotion()
-  const [playing, setPlaying] = useState(false), [muted, setMuted] = useState(true), [bad, setBad] = useState(false)
-  const toggle = () => { const v = vid.current; if (!v) return; v.paused ? v.play().catch(() => {}) : v.pause(); click() }
-  const mute = () => { const v = vid.current; if (!v) return; v.muted = !v.muted; setMuted(v.muted); if (!v.muted && v.paused) v.play().catch(() => {}); click() }
-  const full = () => { const v = vid.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null; if (!v) return; v.requestFullscreen ? v.requestFullscreen().catch(() => {}) : v.webkitEnterFullscreen?.() }
-  if (bad) return <div className="ls" aria-hidden><div className="ls-r a" /><div className="ls-r b" /><div className="ls-c"><div className="ls-f"><Logo h={220} /></div></div></div>
-  return <motion.div className="hv" initial={{ opacity: 0, scale: .9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1, delay: .3, ease: [.2, .7, .2, 1] }}>
-    <div className="hv-ring" aria-hidden />
-    <div className="hv-f">
-      <video ref={vid} src="/creavix-film.mp4" poster="/creavix-film-poster.jpg" autoPlay={!rm} muted loop playsInline preload="auto" aria-label="CreavixWorld intro video"
-        onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => setBad(true)} onClick={toggle} />
-      {!playing && <button className="hv-pl" onClick={toggle} aria-label="Play video"><Play size={30} fill="currentColor" /></button>}
-      <div className="hv-ct">
-        <button onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}>{playing ? <Pause size={16} /> : <Play size={16} />}</button>
-        <button onClick={mute} aria-label={muted ? 'Turn sound on' : 'Mute'}>{muted ? <VolumeX size={16} /> : <Volume2 size={16} />}</button>
-        <button onClick={full} aria-label="Fullscreen"><Maximize size={16} /></button>
-      </div>
-    </div>
-    <p className="hv-h">{muted ? 'Tap the speaker for sound' : 'Sound on'}</p>
-  </motion.div>
+function LogoStage() {
+  return <div className="ls" aria-hidden><div className="ls-r a" /><div className="ls-r b" />
+    <motion.div className="ls-c" initial={{ opacity: 0, scale: .85 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1, delay: .3, ease: [.2, .7, .2, 1] }}><div className="ls-f"><Logo h={220} /></div></motion.div></div>
 }
 const FounderCard = () => <figure className="fc"><img src="/sampath.jpg" alt="Sampath Devadiga" loading="lazy" /><figcaption><b>Sampath Devadiga</b><span>Developer & Founder, CreavixWorld</span></figcaption></figure>
 function BrandOrb() {
@@ -333,6 +316,37 @@ function BackToTop() {
     <svg viewBox="0 0 50 50" aria-hidden><circle cx="25" cy="25" r="22" className="bg" /><circle cx="25" cy="25" r="22" className="fg" strokeDasharray={C} strokeDashoffset={C * (1 - p)} /></svg><ArrowUp size={18} /></motion.button>}</AnimatePresence>
 }
 
+/* ---------- hero video (replaces the logo stage) ---------- */
+function HeroVideo() {
+  const vid = useRef<HTMLVideoElement>(null), rm = useReducedMotion()
+  const [playing, setPlaying] = useState(false), [muted, setMuted] = useState(true), [t, setT] = useState(0), [dur, setDur] = useState(10)
+  useEffect(() => {
+    const v = vid.current; if (!v) return
+    if (!rm) v.play().catch(() => {})
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting && !rm) v.play().catch(() => {}); else v.pause() }, { threshold: .25 })
+    io.observe(v); return () => io.disconnect()
+  }, [rm])
+  const toggle = () => { const v = vid.current; if (!v) return; v.paused ? v.play().catch(() => {}) : v.pause() }
+  const mute = () => { const v = vid.current; if (!v) return; v.muted = !v.muted; setMuted(v.muted); if (!v.muted && v.paused) v.play().catch(() => {}) }
+  const full = () => { const v = vid.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null; if (!v) return; v.requestFullscreen ? v.requestFullscreen().catch(() => {}) : v.webkitEnterFullscreen?.() }
+  const seek = (e: React.MouseEvent<HTMLDivElement>) => { const v = vid.current; if (!v) return; const b = e.currentTarget.getBoundingClientRect(); v.currentTime = Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)) * (v.duration || 10) }
+  const cap = CAPS.find(([a, b]) => t >= a && t < b)
+  return <motion.div className="hv" initial={{ opacity: 0, scale: .92 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1, delay: .3, ease: [.2, .7, .2, 1] }}>
+    <video ref={vid} src="/creavix-film.mp4" poster="/creavix-film-poster.jpg" muted loop playsInline autoPlay preload="auto" aria-label="CreavixWorld brand film"
+      onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onTimeUpdate={e => setT(e.currentTarget.currentTime)} onLoadedMetadata={e => setDur(e.currentTarget.duration || 10)} onClick={toggle} />
+    <div className="film-sh" aria-hidden />
+    <AnimatePresence mode="wait">{cap && <motion.p key={cap[2]} className="film-cap" initial={{ opacity: 0, y: 16, filter: 'blur(6px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, y: -10 }} transition={{ duration: .5 }}>{cap[2]}</motion.p>}</AnimatePresence>
+    {!playing && <button className="film-pl" onClick={toggle} aria-label="Play film"><Play size={30} fill="currentColor" /></button>}
+    <div className="film-ct">
+      <button onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}>{playing ? <Pause size={18} /> : <Play size={18} />}</button>
+      <span className="film-tm">{fmt(t)} / {fmt(dur)}</span>
+      <div className="film-pg" onClick={seek} role="progressbar" aria-valuenow={Math.round(t / dur * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${t / dur * 100}%` }} /></div>
+      <button onClick={mute} aria-label={muted ? 'Turn sound on' : 'Mute'}>{muted ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>
+      <button onClick={full} aria-label="Fullscreen"><Maximize size={18} /></button>
+    </div>
+  </motion.div>
+}
+
 /* ---------- app ---------- */
 export default function App() {
   const [intro, setIntro] = useState(() => { try { return !sessionStorage.getItem('cw-intro') } catch { return true } })
@@ -435,7 +449,7 @@ export default function App() {
         <HeroVideo />
       </section>
 
-      <div className="mq" aria-hidden><div>{[...STACK, ...STACK].map((s, i) => <span key={i}>{s}</span>)}</div></div>
+      <div className="mq" role="region" aria-label="Technologies I work with"><div>{[...TECH, ...TECH].map(([f, n], i) => <img key={i} src={`/tech/${f}.png`} alt={i < TECH.length ? n : ''} aria-hidden={i >= TECH.length} loading="lazy" draggable={false} />)}</div></div>
       <section id="work" className="w" style={{ paddingBottom: 0 }}>
         <Reveal><h2>My work.<br />My digital craft.</h2><p className="mu" style={{ marginTop: 16 }}>Five live websites I built.</p></Reveal>
         {big.map((p, i) => <article key={p.n} className={`pj-big ${i % 2 ? 'rev' : ''}`}>
