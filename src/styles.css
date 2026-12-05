@@ -215,3 +215,4 @@ html,body{overflow-x:clip;max-width:100%}.hero,section{overflow-x:clip}
 .mq img{height:92px;width:auto;flex:none;border-radius:18px;box-shadow:0 10px 26px rgba(40,120,255,.18)}
 .mq:hover div{animation-play-state:paused}
 @media(max-width:600px){.mq img{height:72px}}
+.mq .tl{flex:none;height:92px;display:grid;place-items:center;padding:0 30px;border-radius:18px;background:#fff;border:1px solid var(--bd);font:700 18px 'Space Grotesk',sans-serif;color:var(--mu)}
