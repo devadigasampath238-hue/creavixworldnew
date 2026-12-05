@@ -43,9 +43,10 @@ const SERVICES = [
 ]
 const STACK = ['React', 'Next.js', 'JavaScript', 'Node.js', 'Express', 'MongoDB', 'PostgreSQL', 'Java', 'Spring Boot', 'Flutter', 'Tailwind CSS', 'Framer Motion']
 const TECH: [string, string][] = [['react', 'React'], ['nextjs', 'Next.js'], ['javascript', 'JavaScript'], ['typescript', 'TypeScript'], ['nodejs', 'Node.js'], ['express', 'Express'], ['mongodb', 'MongoDB'], ['postgresql', 'PostgreSQL'], ['mysql', 'MySQL'], ['firebase', 'Firebase'], ['java', 'Java'], ['springboot', 'Spring Boot'], ['python', 'Python'], ['cpp', 'C++'], ['c', 'C'], ['dart', 'Dart'], ['flutter', 'Flutter'], ['kotlin', 'Kotlin'], ['django', 'Django'], ['flask', 'Flask'], ['fastapi', 'FastAPI'], ['docker', 'Docker'], ['kubernetes', 'Kubernetes'], ['git', 'Git'], ['github', 'GitHub'], ['gitlab', 'GitLab'], ['vercel', 'Vercel'], ['netlify', 'Netlify'], ['render', 'Render'], ['aws', 'AWS'], ['azure', 'Azure'], ['gcp', 'Google Cloud'], ['html', 'HTML'], ['css', 'CSS'], ['tailwind', 'Tailwind CSS'], ['sass', 'Sass'], ['framer', 'Framer Motion'], ['vite', 'Vite'], ['figma', 'Figma'], ['postman', 'Postman'], ['vscode', 'VS Code'], ['jenkins', 'Jenkins'], ['jupyter', 'Jupyter'], ['matlab', 'MATLAB'], ['opencv', 'OpenCV'], ['tensorflow', 'TensorFlow'], ['pytorch', 'PyTorch'], ['sql', 'SQL']]
+// logos are bundled by Vite from src/assets/tech, so they ship with the build (no dependency on /public or git-ignored folders)
+const TECH_IMG = import.meta.glob('./assets/tech/*.png', { eager: true }) as Record<string, { default: string }>
 const TechLogo = ({ f, n, hide }: { f: string; n: string; hide?: boolean }) => {
-  // tries /previews, then public root, then /tech; falls back to a text pill so the strip is never blank
-  const srcs = [`/previews/${f}.png`, `/${f}.png`, `/tech/${f}.png`], [i, setI] = useState(0)
+  const srcs = [TECH_IMG[`./assets/tech/${f}.png`]?.default, `/previews/${f}.png`, `/tech/${f}.png`].filter(Boolean) as string[], [i, setI] = useState(0)
   return i < srcs.length ? <img src={srcs[i]} alt={hide ? '' : n} aria-hidden={hide} draggable={false} onError={() => setI(i + 1)} /> : <span className="tl" aria-hidden={hide}>{n}</span>
 }
 const STEPS = [['Discover', 'Understand the business and objectives.'], ['Design', 'Create the visual direction and user experience.'], ['Develop', 'Build a responsive, functional website.'], ['Launch', 'Deploy, test, and optimize.'], ['Evolve', 'Improve and scale the experience.']]
