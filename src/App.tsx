@@ -57,9 +57,8 @@ const FS = (import.meta.env.VITE_API_URL as string) || ''
 
 /* ---------- small pieces ---------- */
 const Logo = ({ h = 52 }: { h?: number }) => {
-  const [ok, setOk] = useState(true)
-  // Drop your original logo at /public/logo.png — it is rendered untouched.
-  return ok ? <img className="logo" style={{ height: h }} src="/logo.png" alt="CreavixWorld" onError={() => setOk(false)} /> : <span className="wm">CREAVIXWORLD</span>
+  const srcs = ['/logo.png', '/previews/logo.png'], [i, setI] = useState(0)
+  return i < srcs.length ? <img className="logo" style={{ height: h }} src={srcs[i]} alt="CreavixWorld" onError={() => setI(i + 1)} /> : <span className="wm">CREAVIXWORLD</span>
 }
 
 function Tilt({ children }: { children: ReactNode }) {
@@ -324,29 +323,22 @@ function BackToTop() {
 
 /* ---------- hero video (replaces the logo stage) ---------- */
 function HeroVideo() {
-  const vid = useRef<HTMLVideoElement>(null), rm = useReducedMotion()
-  const [playing, setPlaying] = useState(false), [muted, setMuted] = useState(true), [t, setT] = useState(0), [dur, setDur] = useState(10)
-  useEffect(() => {
-    const v = vid.current; if (!v) return
-    if (!rm) v.play().catch(() => {})
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting && !rm) v.play().catch(() => {}); else v.pause() }, { threshold: .25 })
-    io.observe(v); return () => io.disconnect()
-  }, [rm])
-  const toggle = () => { const v = vid.current; if (!v) return; v.paused ? v.play().catch(() => {}) : v.pause() }
-  const mute = () => { const v = vid.current; if (!v) return; v.muted = !v.muted; setMuted(v.muted); if (!v.muted && v.paused) v.play().catch(() => {}) }
+  const vid = useRef<HTMLVideoElement>(null)
+  const [muted, setMuted] = useState(true), [t, setT] = useState(0), [dur, setDur] = useState(10)
+  useEffect(() => { vid.current?.play().catch(() => {}) }, [])
+  const mute = () => { const v = vid.current; if (!v) return; v.muted = !v.muted; setMuted(v.muted); v.play().catch(() => {}) }
   const full = () => { const v = vid.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null; if (!v) return; v.requestFullscreen ? v.requestFullscreen().catch(() => {}) : v.webkitEnterFullscreen?.() }
-  const seek = (e: React.MouseEvent<HTMLDivElement>) => { const v = vid.current; if (!v) return; const b = e.currentTarget.getBoundingClientRect(); v.currentTime = Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)) * (v.duration || 10) }
   const cap = CAPS.find(([a, b]) => t >= a && t < b)
   return <motion.div className="hv" initial={{ opacity: 0, scale: .92 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 1, delay: .3, ease: [.2, .7, .2, 1] }}>
-    <video ref={vid} src="/creavix-film.mp4" poster="/creavix-film-poster.jpg" muted loop playsInline autoPlay preload="auto" aria-label="CreavixWorld brand film"
-      onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onTimeUpdate={e => setT(e.currentTarget.currentTime)} onLoadedMetadata={e => setDur(e.currentTarget.duration || 10)} onClick={toggle} />
+    <video ref={vid} poster="/creavix-film-poster.jpg" autoPlay muted loop playsInline preload="auto" disablePictureInPicture controlsList="nodownload noremoteplayback" aria-label="CreavixWorld brand film"
+      onTimeUpdate={e => setT(e.currentTarget.currentTime)} onLoadedMetadata={e => setDur(e.currentTarget.duration || 10)}>
+      <source src="/creavix-film.mp4" type="video/mp4" /><source src="/previews/creavix-film.mp4" type="video/mp4" />
+    </video>
     <div className="film-sh" aria-hidden />
     <AnimatePresence mode="wait">{cap && <motion.p key={cap[2]} className="film-cap" initial={{ opacity: 0, y: 16, filter: 'blur(6px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, y: -10 }} transition={{ duration: .5 }}>{cap[2]}</motion.p>}</AnimatePresence>
-    {!playing && <button className="film-pl" onClick={toggle} aria-label="Play film"><Play size={30} fill="currentColor" /></button>}
     <div className="film-ct">
-      <button onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}>{playing ? <Pause size={18} /> : <Play size={18} />}</button>
       <span className="film-tm">{fmt(t)} / {fmt(dur)}</span>
-      <div className="film-pg" onClick={seek} role="progressbar" aria-valuenow={Math.round(t / dur * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${t / dur * 100}%` }} /></div>
+      <div className="film-pg" aria-hidden><i style={{ width: `${t / dur * 100}%` }} /></div>
       <button onClick={mute} aria-label={muted ? 'Turn sound on' : 'Mute'}>{muted ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>
       <button onClick={full} aria-label="Fullscreen"><Maximize size={18} /></button>
     </div>
@@ -504,10 +496,24 @@ export default function App() {
       </section>
     </main>
 
-    <footer className="w"><Logo h={96} /><div className="big">CREAVIXWORLD®</div>
-      <p className="mu">Building digital experiences for ambitious businesses.</p><button className="fill" style={{ marginTop: 16 }} onClick={openWA}>LET’S DISCUSS YOUR WEBSITE PROJECT ↗</button>
-      <div className="fl" style={{ margin: '24px 0' }}>{NAV.map(i => <a key={i} href={'#' + i} onClick={e => { e.preventDefault(); go(i) }}>{i[0].toUpperCase() + i.slice(1)}</a>)}
-        </div><Socials />
-      <p className="mu" style={{ fontSize: 13 }}>© 2026 CreavixWorld. Crafted with purpose.</p></footer>
+    <footer className="ft"><div className="ft-bg" aria-hidden><i /><i /></div>
+      <div className="w ft-in">
+        <div className="ft-top">
+          <div className="ft-cta"><span className="tag">AVAILABLE FOR PROJECTS</span><h3>Have a website in mind?<br /><span className="ac">Let’s build it.</span></h3>
+            <p>Building digital experiences for ambitious businesses.</p>
+            <button className="fill" onClick={openWA}>LET’S DISCUSS YOUR WEBSITE PROJECT ↗</button><Socials /></div>
+          <div className="ft-cols">
+            <div><h4>EXPLORE</h4>{NAV.map(i => <a key={i} href={'#' + i} onClick={e => { e.preventDefault(); go(i) }}>{i[0].toUpperCase() + i.slice(1)}</a>)}</div>
+            <div><h4>SERVICES</h4>{SERVICES.map(([t]) => <a key={t} href="#services" onClick={e => { e.preventDefault(); go('services') }}>{t}</a>)}</div>
+            <div><h4>CONNECT</h4>
+              <a href="https://www.instagram.com/creavixworld/" target="_blank" rel="noopener noreferrer">Instagram</a>
+              <a href={GH} target="_blank" rel="noopener noreferrer">GitHub</a>
+              <button onClick={openWA}>WhatsApp</button></div>
+          </div>
+        </div>
+        <div className="ft-big" aria-hidden>CREAVIXWORLD®</div>
+        <div className="ft-bot"><Logo h={40} /><p>© {new Date().getFullYear()} CreavixWorld. Crafted with purpose.</p>
+          <button className="ft-up" onClick={() => scrollTo({ top: 0, behavior: 'smooth' })}>Back to top ↑</button></div>
+      </div></footer>
   </>
 }
