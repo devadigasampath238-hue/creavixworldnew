@@ -3,7 +3,7 @@ import { motion, AnimatePresence, useReducedMotion, useScroll, useTransform } fr
 import Lenis from 'lenis'
 import { useForm, ValidationError } from '@formspree/react'
 import { siGithub, siInstagram, siWhatsapp } from 'simple-icons'
-import { Volume2, VolumeX, Menu, X, Send, MessageCircle, Play, Pause, Maximize, ArrowUp, Plus, Gauge, Smartphone, MessageSquare, Layers } from 'lucide-react'
+import { Volume2, VolumeX, Menu, X, Send, MessageCircle, Play, Pause, Maximize, ArrowUp, Plus, Gauge, Smartphone, MessageSquare, Layers, Utensils, Landmark, GraduationCap, Stethoscope, ShoppingBag, Building2, BedDouble, Clapperboard, Check, ArrowRight } from 'lucide-react'
 
 /* ---------- sound (Web Audio, synthesized, off by default) ---------- */
 let ctx: AudioContext | null = null
@@ -57,7 +57,7 @@ const FS = (import.meta.env.VITE_API_URL as string) || ''
 
 /* ---------- small pieces ---------- */
 const Logo = ({ h = 52 }: { h?: number }) => {
-  const srcs = ['/logo.png', '/previews/logo.png'], [i, setI] = useState(0)
+  const srcs = ['/logo.png', '/previews/logo.png', '/icon-192.png'], [i, setI] = useState(0)
   return i < srcs.length ? <img className="logo" style={{ height: h }} src={srcs[i]} alt="CreavixWorld" onError={() => setI(i + 1)} /> : <span className="wm">CREAVIXWORLD</span>
 }
 
@@ -213,6 +213,51 @@ function StatsStrip({ n, reviews }: { n: number; reviews: Rv[] }) {  // real num
   const items: [number, string, number][] = [[n, 'Live websites', 0], [STACK.length, 'Technologies', 0], ...(reviews.length ? [[reviews.length, 'Client reviews', 0], [avg(reviews), 'Average rating', 1]] as [number, string, number][] : [])]
   return <div className="stx w">{items.map(([v, l, d], i) => <Reveal key={l} d={i * .1}><div><b className="ac"><Count to={v} dec={d} /></b><span>{l}</span></div></Reveal>)}</div>
 }
+/* ---------- marketing sections ---------- */
+const INDUSTRIES: [ReactNode, string, string, string?][] = [
+  [<Utensils size={24} />, 'Restaurants & cafés', 'Digital menus, table booking and a WhatsApp order button.', 'Hotel Udupi Upachar'],
+  [<Landmark size={24} />, 'Temples & trusts', 'Seva details, events, donations and timings in one place.', 'Sri Bramhalingeshwar Temple'],
+  [<Building2 size={24} />, 'Finance & services', 'Trust-building sites with clear services and enquiry forms.', 'Trust Credit Solutions'],
+  [<GraduationCap size={24} />, 'Schools & coaching', 'Course pages, admissions enquiries and student portals.', 'Student ERP'],
+  [<Clapperboard size={24} />, 'Creators & studios', 'Portfolio sites that show your work the way it deserves.', 'Kundapura Edits Studio'],
+  [<BedDouble size={24} />, 'Hotels & homestays', 'Rooms, photo galleries and direct booking enquiries.'],
+  [<Stethoscope size={24} />, 'Clinics & diagnostics', 'Services, timings, doctors and appointment requests.'],
+  [<ShoppingBag size={24} />, 'Shops & online stores', 'Product pages and smooth checkout for local sellers.'],
+]
+function Industries({ go }: { go: (id: string) => void }) {
+  return <section id="industries" className="w ind">
+    <Reveal><span className="tag">WHO I BUILD FOR</span><h2>Websites for every<br className="dbr" /> <span className="ac">kind of business.</span></h2>
+      <p className="mu ind-lead">If your customers look for you on their phone, you need a website that works there. Here is where I have already helped, and where I can help next.</p></Reveal>
+    <div className="ind-g">{INDUSTRIES.map(([ic, t, d, ex], i) => <Reveal key={t} d={(i % 4) * .07}><article className="ind-c">
+      <span className="why-i">{ic}</span><h3>{t}</h3><p>{d}</p>
+      {ex ? <button className="ind-ex" onClick={() => { click(); go('work') }}>Built: {ex} <ArrowRight size={14} /></button> : <span className="ind-soon">Ready to build yours</span>}</article></Reveal>)}</div>
+  </section>
+}
+
+const INCLUDED = ['Looks great on phones, tablets and desktops', 'Contact form that sends enquiries straight to your email', 'WhatsApp chat button so customers can reach you instantly', 'Fast loading pages with clean, modern design', 'Search-friendly page titles and descriptions', 'Your logo, colours and content built into the design', 'Deployed live on the web and tested before handover']
+function Included() {
+  return <section id="included" className="w inc">
+    <div className="inc-g">
+      <Reveal><span className="tag">EVERY WEBSITE INCLUDES</span><h2>Everything you need<br className="dbr" /> to get <span className="ac">found.</span></h2>
+        <ul className="inc-l">{INCLUDED.map(t => <li key={t}><span><Check size={16} /></span>{t}</li>)}</ul>
+        <button className="fill" onClick={openWA}>ASK ME ABOUT YOUR WEBSITE ↗</button></Reveal>
+      <Reveal d={.15}><BrandOrb /></Reveal>
+    </div>
+  </section>
+}
+function CtaBand() {
+  return <section className="w cta-s"><Reveal><div className="cta">
+    <div className="cta-bg" aria-hidden><i /><i /></div>
+    <div className="cta-logo"><Logo h={92} /></div>
+    <div className="cta-tx"><span className="tag">LET’S WORK TOGETHER</span><h2>Your business deserves a website that works as hard as you do.</h2>
+      <p>Tell me what you do. I’ll reply personally and suggest the right pages and features.</p>
+      <div className="cta-b"><button className="fill" onClick={openWA}>CHAT ON WHATSAPP ↗</button><a className="ghost" href="#contact" onClick={e => { e.preventDefault(); document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }) }}>SEND AN INQUIRY</a></div></div>
+  </div></Reveal></section>
+}
+function Promo({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
+  return <aside className="promo"><div className="promo-l"><Logo h={72} /></div><h3>{title}</h3><p>{text}</p>{children}</aside>
+}
+
 function Reviews({ list, projects }: { list: Rv[]; projects: P[] }) {
   const [s, setS] = useState<'idle' | 'load' | 'ok' | 'err'>('idle'), [msg, setMsg] = useState(''), [rate, setRate] = useState(5), [hov, setHov] = useState(0)
   const pname = (id?: number | null) => projects.find(p => p.s === String(id))?.n
@@ -228,6 +273,7 @@ function Reviews({ list, projects }: { list: Rv[]; projects: P[] }) {
     <Reveal><h2>Client reviews.</h2></Reveal>
     {list.length ? <div className="rv">{list.map((r, i) => <Reveal key={r.id} d={i * .08}><figure><Stars n={r.rating} /><blockquote>{r.text}</blockquote><figcaption>{r.name}{r.role && <span className="mu"> · {r.role}</span>}</figcaption>{pname(r.project_id) && <span className="tag">Website: {pname(r.project_id)}</span>}</figure></Reveal>)}</div>
       : <p className="mu" style={{ marginTop: 16 }}>No reviews yet. Worked with me? Be the first.</p>}
+    <div className="two"><Promo title="Worked with me?" text="Your honest review helps the next business owner decide. It takes a minute, and it appears under your website once approved." />
     <form onSubmit={send} aria-label="Write a review">
       <label className="f">Which website did we build for you?<select name="project_id" required defaultValue=""><option value="" disabled>Select your website…</option>{projects.map(p => <option key={p.s} value={p.s}>{p.n}</option>)}<option value="other">Another website</option></select></label>
       <label>Name<input name="name" required maxLength={80} /></label><label>Business / role (optional)<input name="role" maxLength={80} /></label>
@@ -235,7 +281,7 @@ function Reviews({ list, projects }: { list: Rv[]; projects: P[] }) {
       <label className="f">Your review<textarea name="text" rows={4} required minLength={10} maxLength={600} /></label>
       <div className="f"><button className="fill" disabled={s === 'load'}>{s === 'load' ? 'SENDING…' : 'SUBMIT REVIEW'}</button></div>
       {s === 'ok' && <motion.div className="msg" role="status" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>Thank you! Your review will appear under your website after approval.</motion.div>}{s === 'err' && <div className="msg er" role="alert">{msg}</div>}
-    </form></section>
+    </form></div></section>
 }
 
 /* ---------- merged extras: rotator, film, why us, FAQ, back to top ---------- */
@@ -314,9 +360,9 @@ function FAQ() {
   const [o, setO] = useState<number | null>(0)
   return <section id="faq" className="w faq">
     <Reveal><span className="tag">FAQ</span><h2>Good questions.</h2></Reveal>
-    <div className="faq-l">{QA.map(([q, a], i) => <Reveal key={q} d={i * .05}><div className={`faq-i ${o === i ? 'on' : ''}`}>
+    <div className="two top"><div className="faq-l">{QA.map(([q, a], i) => <Reveal key={q} d={i * .05}><div className={`faq-i ${o === i ? 'on' : ''}`}>
       <button onClick={() => setO(o === i ? null : i)} aria-expanded={o === i}><span>{q}</span><Plus size={20} /></button>
-      <AnimatePresence initial={false}>{o === i && <motion.p initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: .3 }}>{a}</motion.p>}</AnimatePresence></div></Reveal>)}</div>
+      <AnimatePresence initial={false}>{o === i && <motion.p initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: .3 }}>{a}</motion.p>}</AnimatePresence></div></Reveal>)}</div><Promo title="Still have a question?" text="Message me on WhatsApp. I reply myself, usually with a clear answer and next step."><button className="fill" onClick={openWA}>CHAT ON WHATSAPP ↗</button></Promo></div>
   </section>
 }
 
@@ -431,7 +477,7 @@ export default function App() {
       </div>
     </nav>
     <AnimatePresence>{menu && <motion.div className="ov" role="dialog" aria-modal="true" aria-label="Menu" initial={{ clipPath: 'inset(0 0 100% 0)' }} animate={{ clipPath: 'inset(0 0 0% 0)' }} exit={{ clipPath: 'inset(0 0 100% 0)' }} transition={{ duration: .6, ease: [.7, 0, .2, 1] }}>
-      <button style={{ position: 'absolute', top: 22, right: 24 }} onClick={() => { setMenu(false); click() }} aria-label="Close menu"><X size={26} /></button>
+      <div className="ov-logo"><Logo h={56} /></div><button style={{ position: 'absolute', top: 22, right: 24 }} onClick={() => { setMenu(false); click() }} aria-label="Close menu"><X size={26} /></button>
       {NAV.map((i, k) => <motion.a key={i} href={'#' + i} onMouseEnter={hover} onClick={e => { e.preventDefault(); go(i) }} initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: .15 + k * .07 }}><small>0{k + 1}</small>{i.toUpperCase()}</motion.a>)}
     </motion.div>}</AnimatePresence>
 
@@ -441,7 +487,7 @@ export default function App() {
         <div className="ms"><img src={(modal.shot || `/previews/${modal.s}.png`)} alt={`${modal.n} full preview`} /></div>
         <a className="fill" href={modal.url} target="_blank" rel="noopener noreferrer">OPEN LIVE WEBSITE ↗</a></motion.div></motion.div>}</AnimatePresence>
     <main>
-      <section id="home" className="hero w" style={{ padding: '110px clamp(20px,5vw,72px) 0' }} onMouseMove={hero}>
+      <section id="home" className="hero w" style={{ padding: '110px clamp(20px,5vw,72px) clamp(32px,6vw,72px)' }} onMouseMove={hero}>
         <div>
           <div className="badge"><i />AVAILABLE FOR WEB DEVELOPMENT PROJECTS</div>
           <h1>{hl.map((l, i) => <motion.span key={i} style={{ display: 'block', overflow: 'hidden' }}><motion.span style={{ display: 'block' }} initial={rm ? false : { y: '110%' }} animate={{ y: 0 }} transition={{ delay: (intro ? 1.6 : .1) + i * .12, duration: .9, ease: [.2, .7, .2, 1] }} className="">{l}</motion.span></motion.span>)}</h1>
@@ -473,21 +519,26 @@ export default function App() {
           <h3>{t}</h3><AnimatePresence initial={false}>{open === i && <motion.p initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}>{d}</motion.p>}</AnimatePresence></button>)}</div>
       </section>
 
+      <Industries go={go} />
       <WhyUs />
+      <Included />
       <Planner />
+      <CtaBand />
       <section id="about" className="w">
         <Reveal><h2>Sampath Devadiga</h2><p className="mu" style={{ marginTop: 12 }}>Developer & Founder of CreavixWorld</p></Reveal>
         <div className="ab"><Reveal><p>I’m Sampath. I build websites and web apps, and CreavixWorld is the name I do it under.</p>
           <p>My recent work includes a financial services website, a restaurant, a temple and a student ERP. Every site starts with a conversation about what the business actually needs.</p>
-          <p>If you’re thinking about a website, message me on WhatsApp and tell me about it. I reply myself.</p></Reveal>
+          <p>If you’re thinking about a website, message me on WhatsApp and tell me about it. I reply myself.</p>
+          <div className="ab-card"><Logo h={64} /><div><b>Have a project in mind?</b><span>Tell me about your business and I’ll suggest where to start.</span></div><button className="fill" onClick={openWA}>WHATSAPP ↗</button></div></Reveal>
           <Reveal d={.1}><FounderCard /><div className="st" style={{ marginTop: 32 }}>{STACK.map(s => <span key={s}>{s}</span>)}</div><Socials btn /></Reveal></div>
         <div className="pr" ref={prRef}>{STEPS.map(([t, d], i) => <div key={t}><span className="tag">0{i + 1}</span><h3>{t}</h3><p>{d}</p></div>)}</div>
       </section>
 
       <Reviews list={reviews} projects={projects} />
       <FAQ />
-      <section id="contact" className="w">
-        <Reveal><h2>Let’s build<br />something<br /><span className="ac">amazing.</span></h2><p className="d" style={{ marginTop: 24, fontSize: 20 }}>LET’S DISCUSS YOUR WEBSITE PROJECT.</p><Socials btn /></Reveal>
+      <section id="contact" className="w ct">
+        <div className="ct-l"><Reveal><h2>Let’s build<br />something<br /><span className="ac">amazing.</span></h2><p className="d" style={{ marginTop: 24, fontSize: 20 }}>LET’S DISCUSS YOUR WEBSITE PROJECT.</p><Socials btn /></Reveal>
+          <Reveal d={.1}><div className="ct-card"><Logo h={64} /><ul><li>I reply personally, not an agency inbox</li><li>Share your idea. We confirm scope and price together</li><li>Prefer chat? WhatsApp me any time</li></ul></div></Reveal></div>
         <form ref={formRef} onSubmit={submit} noValidate aria-label="Contact form">
           <input type="hidden" name="_subject" value="New CreavixWorld enquiry" />
           {field('name', 'Name')}{field('email', 'Email', { type: 'email' })}{field('business', 'Business name')}
