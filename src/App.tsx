@@ -3,7 +3,9 @@ import { motion, AnimatePresence, useReducedMotion, useScroll, useTransform } fr
 import Lenis from 'lenis'
 import { useForm, ValidationError } from '@formspree/react'
 import { siGithub, siInstagram, siWhatsapp } from 'simple-icons'
-import { Volume2, VolumeX, Menu, X, Send, MessageCircle, Play, Pause, Maximize, ArrowUp, Plus, Gauge, Smartphone, MessageSquare, Layers, Utensils, Landmark, GraduationCap, Stethoscope, ShoppingBag, Building2, BedDouble, Clapperboard, Check, ArrowRight } from 'lucide-react'
+import { Volume2, VolumeX, Menu, X, Send, MessageCircle, Play, Pause, Maximize, ArrowUp, Plus, Gauge, Smartphone, MessageSquare, Layers, Utensils, Landmark, GraduationCap, Stethoscope, ShoppingBag, Building2, BedDouble, Clapperboard, Check, ArrowRight, MapPin, Rocket } from 'lucide-react'
+import coastRoad from './assets/coastal/road.jpg'
+import coastBeach from './assets/coastal/beach.jpg'
 
 /* ---------- sound (Web Audio, synthesized, off by default) ---------- */
 let ctx: AudioContext | null = null
@@ -124,8 +126,8 @@ function BrandOrb() {
   return <div className="orb" aria-hidden><div className="orb-r">{items.map((s, i) => <span key={s} style={{ '--a': `${i * 36}deg` } as React.CSSProperties}><b>{s}</b></span>)}</div><div className="orb-c"><Logo h={120} /></div></div>
 }
 type Plan = { summary: string; pages: string[]; features: string[]; tech: string[]; next_step: string }
-const IDEAS = ['Restaurant in Udupi', 'Diagnostic centre', 'Real estate agency', 'Online clothing store', 'Coaching institute']
-const EX = { q: 'A family restaurant in Udupi that wants online table booking and a digital menu', pages: ['Home', 'Menu', 'Gallery', 'Book a table', 'Contact'], features: ['Online table booking', 'Digital menu', 'WhatsApp enquiry button', 'Map and directions'], tech: ['React', 'Tailwind CSS', 'Node.js'] }
+const IDEAS = ['Homestay near Udupi', 'Clinic in Mangaluru', 'Startup in Kundapura', 'Online clothing store', 'Restaurant in Kundapura']
+const EX = { q: 'A homestay near Kundapura that wants room enquiries, a photo gallery and a WhatsApp booking button', pages: ['Home', 'Rooms', 'Gallery', 'Nearby places', 'Contact'], features: ['Room enquiry form', 'Photo gallery', 'WhatsApp booking button', 'Map and directions'], tech: ['React', 'Tailwind CSS', 'Node.js'] }
 function Planner() {
   const [txt, setTxt] = useState(''), [busy, setBusy] = useState(false), [plan, setPlan] = useState<Plan | null>(null), [err, setErr] = useState('')
   const run = async (t = txt) => {
@@ -141,7 +143,7 @@ function Planner() {
   const discuss = () => { const ta = document.querySelector<HTMLTextAreaElement>('textarea[name=message]'); if (ta && plan) ta.value = `AI plan for: ${txt}\nPages: ${plan.pages.join(', ')}\nFeatures: ${plan.features.join(', ')}\nI’d like to discuss this website plan.`; document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }) }
   return <section id="planner" className="w">
     <Reveal><span className="tag">WEBSITE PLANNER</span><h2>Let’s plan your website.</h2><p className="mu" style={{ marginTop: 12, maxWidth: 560 }}>Tell me what your business does and get a quick draft of the pages and features your website could have. It’s only a starting point. I’ll go through it with you myself and confirm the scope and price.</p></Reveal>
-    <div className="pl"><div className="pl-in"><textarea value={txt} onChange={e => setTxt(e.target.value)} maxLength={400} rows={4} placeholder="e.g. A family restaurant in Udupi that wants online table booking and a digital menu" aria-label="Describe your business" />
+    <div className="pl"><div className="pl-in"><textarea value={txt} onChange={e => setTxt(e.target.value)} maxLength={400} rows={4} placeholder="e.g. A homestay near Udupi that wants room enquiries and a photo gallery" aria-label="Describe your business" />
       <div className="pl-ch">{IDEAS.map(x => <button key={x} onClick={() => { setTxt(x); run(x) }}>{x}</button>)}</div>
       <button className="fill" onClick={() => run()} disabled={busy}>{busy ? 'THINKING…' : 'GET A DRAFT PLAN'}</button>{err && <div className="er" role="alert">{err}</div>}</div>
       {busy && <div className="pl-out sk" aria-label="Generating"><i /><i /><i /><i /><i /></div>}
@@ -213,6 +215,36 @@ function StatsStrip({ n, reviews }: { n: number; reviews: Rv[] }) {  // real num
   const items: [number, string, number][] = [[n, 'Live websites', 0], [STACK.length, 'Technologies', 0], ...(reviews.length ? [[reviews.length, 'Client reviews', 0], [avg(reviews), 'Average rating', 1]] as [number, string, number][] : [])]
   return <div className="stx w">{items.map(([v, l, d], i) => <Reveal key={l} d={i * .1}><div><b className="ac"><Count to={v} dec={d} /></b><span>{l}</span></div></Reveal>)}</div>
 }
+/* ---------- coastal karnataka ---------- */
+const TOWNS = ['Kundapura', 'Udupi', 'Mangaluru']
+const AUDIENCE: [ReactNode, string, string][] = [
+  [<Rocket size={22} />, 'Startups', 'A sharp website and landing page to launch, pitch and get your first customers.'],
+  [<BedDouble size={22} />, 'Homestays & hotels', 'Show your rooms and surroundings, and let guests enquire straight from their phone.'],
+  [<ShoppingBag size={22} />, 'Small online stores', 'Product pages and simple ordering, so local sellers can reach customers beyond the town.'],
+  [<Stethoscope size={22} />, 'Hospitals & clinics', 'Clear services, doctors and timings, with an easy way to request an appointment.'],
+]
+function Coastal({ go }: { go: (id: string) => void }) {
+  return <section id="coastal" className="w coast">
+    <div className="coast-bg" aria-hidden />
+    <Reveal><span className="tag">PROUDLY LOCAL</span>
+      <h2>Websites for coastal<br className="dbr" /> Karnataka’s <span className="ac">growing businesses.</span></h2>
+      <p className="mu coast-lead">Tourists find homestays on their phones. Patients look up a clinic before they call. Shoppers compare stores online. I help businesses in Kundapura, Udupi and Mangaluru be easy to find, easy to trust and easy to contact.</p></Reveal>
+    <div className="coast-g">
+      <div>
+        <Reveal><div className="coast-towns" aria-label="Areas served">{TOWNS.map(t => <span key={t}><MapPin size={15} />{t}</span>)}<span className="more">& nearby towns</span></div></Reveal>
+        <div className="coast-a">{AUDIENCE.map(([ic, t, d], i) => <Reveal key={t} d={i * .08}><article className="coast-c"><span className="why-i">{ic}</span><h3>{t}</h3><p>{d}</p></article></Reveal>)}</div>
+        <Reveal d={.2}><div className="coast-b"><button className="fill" onClick={openWA}>DISCUSS YOUR BUSINESS ↗</button><a className="ghost" href="#work" onClick={e => { e.preventDefault(); go('work') }}>SEE MY WORK</a></div></Reveal>
+      </div>
+      <Reveal d={.15}><div className="coast-v">
+        <figure className="cv-a"><img src={coastRoad} alt="Aerial view of the coastal highway beside the Arabian Sea and backwaters in coastal Karnataka" loading="lazy" /></figure>
+        <figure className="cv-b"><img src={coastBeach} alt="Fishing boats on the calm sea along the Karnataka coast" loading="lazy" /></figure>
+        <div className="cv-badge"><span className="cv-dot" /><div><b>Based in Kundapura</b><small>Serving the Karnataka coast</small></div></div>
+        <div className="cv-logo"><Logo h={46} /></div>
+      </div></Reveal>
+    </div>
+  </section>
+}
+
 /* ---------- marketing sections ---------- */
 const INDUSTRIES: [ReactNode, string, string, string?][] = [
   [<Utensils size={24} />, 'Restaurants & cafés', 'Digital menus, table booking and a WhatsApp order button.', 'Hotel Udupi Upachar'],
@@ -489,10 +521,10 @@ export default function App() {
     <main>
       <section id="home" className="hero w" style={{ padding: '110px clamp(20px,5vw,72px) clamp(32px,6vw,72px)' }} onMouseMove={hero}>
         <div>
-          <div className="badge"><i />AVAILABLE FOR WEB DEVELOPMENT PROJECTS</div>
+          <div className="badge"><i />WEB DEVELOPMENT FOR COASTAL KARNATAKA</div>
           <h1>{hl.map((l, i) => <motion.span key={i} style={{ display: 'block', overflow: 'hidden' }}><motion.span style={{ display: 'block' }} initial={rm ? false : { y: '110%' }} animate={{ y: 0 }} transition={{ delay: (intro ? 1.6 : .1) + i * .12, duration: .9, ease: [.2, .7, .2, 1] }} className="">{l}</motion.span></motion.span>)}</h1>
           <Rotator />
-          <p>I’m Sampath, a developer, and CreavixWorld is the name I work under. I build websites for real businesses: a hotel, a temple, a financial services company and more.</p>
+          <p>I’m Sampath, a developer from Kundapura, and CreavixWorld is the name I work under. I help coastal Karnataka businesses get online. My work so far includes a hotel, a temple, a financial services company and more.</p>
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
             <a className="fill" href="#work" onMouseEnter={hover} onClick={e => { e.preventDefault(); go('work') }}>EXPLORE MY WORK ↘</a>
             <a className="ghost" href="#contact" onMouseEnter={hover} onClick={e => { e.preventDefault(); go('contact') }}>LET’S BUILD SOMETHING ↗</a><a className="ghost" href="#planner" onMouseEnter={hover} onClick={e => { e.preventDefault(); go('planner') }}>PLAN MY WEBSITE</a></div><Socials />
@@ -513,6 +545,7 @@ export default function App() {
       </section>
 
       <StatsStrip n={projects.length} reviews={reviews} />
+      <Coastal go={go} />
       <section id="services" className="w">
         <Reveal><h2>From ideas<br />to digital reality.</h2></Reveal>
         <div className="sv">{SERVICES.map(([t, d], i) => <button key={t} aria-expanded={open === i} onMouseEnter={hover} onClick={() => { setOpen(open === i ? null : i); click() }}>
@@ -559,6 +592,7 @@ export default function App() {
         <div className="ft-top">
           <div className="ft-cta"><span className="tag">AVAILABLE FOR PROJECTS</span><h3>Have a website in mind?<br /><span className="ac">Let’s build it.</span></h3>
             <p>Building digital experiences for ambitious businesses.</p>
+            <p className="ft-area"><MapPin size={15} /> Serving Kundapura · Udupi · Mangaluru and all of coastal Karnataka</p>
             <button className="fill" onClick={openWA}>LET’S DISCUSS YOUR WEBSITE PROJECT ↗</button><Socials /></div>
           <div className="ft-cols">
             <div><h4>EXPLORE</h4>{NAV.map(i => <a key={i} href={'#' + i} onClick={e => { e.preventDefault(); go(i) }}>{i[0].toUpperCase() + i.slice(1)}</a>)}</div>
