@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, FormEvent, ReactNode } from 'react'
 import { motion, AnimatePresence, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import Lenis from 'lenis'
 import { useForm, ValidationError } from '@formspree/react'
-import { siGithub, siInstagram, siWhatsapp } from 'simple-icons'
+import { siGithub, siInstagram, siWhatsapp, siReact, siNextdotjs, siJavascript, siTypescript, siNodedotjs, siExpress, siMongodb, siPostgresql, siMysql, siFirebase, siOpenjdk, siSpringboot, siPython, siCplusplus, siC, siDart, siFlutter, siKotlin, siDjango, siFlask, siFastapi, siDocker, siKubernetes, siGit, siGitlab, siVercel, siNetlify, siRender, siAmazonwebservices, siGooglecloud, siHtml5, siCss3, siTailwindcss, siSass, siFramer, siVite, siFigma, siPostman, siJenkins, siJupyter, siOpencv, siTensorflow, siPytorch } from 'simple-icons'
 import { Volume2, VolumeX, Menu, X, Send, MessageCircle, Play, Pause, Maximize, ArrowUp, Plus, Gauge, Smartphone, MessageSquare, Layers, Utensils, Landmark, GraduationCap, Stethoscope, ShoppingBag, Building2, BedDouble, Clapperboard, Check, ArrowRight, MapPin, Rocket } from 'lucide-react'
 import coastRoad from './assets/coastal/road.jpg'
 import coastBeach from './assets/coastal/beach.jpg'
@@ -44,13 +44,14 @@ const SERVICES = [
   ['Website Redesign', 'Modernise an existing site without losing what works.'],
 ]
 const STACK = ['React', 'Next.js', 'JavaScript', 'Node.js', 'Express', 'MongoDB', 'PostgreSQL', 'Java', 'Spring Boot', 'Flutter', 'Tailwind CSS', 'Framer Motion']
-const TECH: [string, string][] = [['react', 'React'], ['nextjs', 'Next.js'], ['javascript', 'JavaScript'], ['typescript', 'TypeScript'], ['nodejs', 'Node.js'], ['express', 'Express'], ['mongodb', 'MongoDB'], ['postgresql', 'PostgreSQL'], ['mysql', 'MySQL'], ['firebase', 'Firebase'], ['java', 'Java'], ['springboot', 'Spring Boot'], ['python', 'Python'], ['cpp', 'C++'], ['c', 'C'], ['dart', 'Dart'], ['flutter', 'Flutter'], ['kotlin', 'Kotlin'], ['django', 'Django'], ['flask', 'Flask'], ['fastapi', 'FastAPI'], ['docker', 'Docker'], ['kubernetes', 'Kubernetes'], ['git', 'Git'], ['github', 'GitHub'], ['gitlab', 'GitLab'], ['vercel', 'Vercel'], ['netlify', 'Netlify'], ['render', 'Render'], ['aws', 'AWS'], ['azure', 'Azure'], ['gcp', 'Google Cloud'], ['html', 'HTML'], ['css', 'CSS'], ['tailwind', 'Tailwind CSS'], ['sass', 'Sass'], ['framer', 'Framer Motion'], ['vite', 'Vite'], ['figma', 'Figma'], ['postman', 'Postman'], ['vscode', 'VS Code'], ['jenkins', 'Jenkins'], ['jupyter', 'Jupyter'], ['matlab', 'MATLAB'], ['opencv', 'OpenCV'], ['tensorflow', 'TensorFlow'], ['pytorch', 'PyTorch'], ['sql', 'SQL']]
-// logos are bundled by Vite from src/assets/tech, so they ship with the build (no dependency on /public or git-ignored folders)
-const TECH_IMG = import.meta.glob('./assets/tech/*.png', { eager: true }) as Record<string, { default: string }>
-const TechLogo = ({ f, n, hide }: { f: string; n: string; hide?: boolean }) => {
-  const srcs = [TECH_IMG[`./assets/tech/${f}.png`]?.default, `/previews/${f}.png`, `/tech/${f}.png`].filter(Boolean) as string[], [i, setI] = useState(0)
-  return i < srcs.length ? <img src={srcs[i]} alt={hide ? '' : n} aria-hidden={hide} draggable={false} onError={() => setI(i + 1)} /> : <span className="tl" aria-hidden={hide}>{n}</span>
-}
+// official brand logos from the simple-icons package (accurate, crisp, no image files needed)
+type Ic = { path: string; hex: string }
+const TECH: [Ic, string][] = [[siReact, 'React'], [siNextdotjs, 'Next.js'], [siJavascript, 'JavaScript'], [siTypescript, 'TypeScript'], [siNodedotjs, 'Node.js'], [siExpress, 'Express'], [siMongodb, 'MongoDB'], [siPostgresql, 'PostgreSQL'], [siMysql, 'MySQL'], [siFirebase, 'Firebase'], [siOpenjdk, 'Java (OpenJDK)'], [siSpringboot, 'Spring Boot'], [siPython, 'Python'], [siCplusplus, 'C++'], [siC, 'C'], [siDart, 'Dart'], [siFlutter, 'Flutter'], [siKotlin, 'Kotlin'], [siDjango, 'Django'], [siFlask, 'Flask'], [siFastapi, 'FastAPI'], [siDocker, 'Docker'], [siKubernetes, 'Kubernetes'], [siGit, 'Git'], [siGithub, 'GitHub'], [siGitlab, 'GitLab'], [siVercel, 'Vercel'], [siNetlify, 'Netlify'], [siRender, 'Render'], [siAmazonwebservices, 'AWS'], [siGooglecloud, 'Google Cloud'], [siHtml5, 'HTML'], [siCss3, 'CSS'], [siTailwindcss, 'Tailwind CSS'], [siSass, 'Sass'], [siFramer, 'Framer Motion'], [siVite, 'Vite'], [siFigma, 'Figma'], [siPostman, 'Postman'], [siJenkins, 'Jenkins'], [siJupyter, 'Jupyter'], [siOpencv, 'OpenCV'], [siTensorflow, 'TensorFlow'], [siPytorch, 'PyTorch']]
+// optional real photos: drop files named restaurant, temple, finance, school, studio, homestay, clinic, shop, startup (.jpg/.png/.webp) into src/assets/photos
+const PHOTOS = import.meta.glob('./assets/photos/*.{jpg,jpeg,png,webp}', { eager: true, import: 'default' }) as Record<string, string>
+const photoFor = (k: string) => { const f = Object.keys(PHOTOS).find(q => /\/([^/]+)\.\w+$/.exec(q)?.[1] === k); return f ? PHOTOS[f] : undefined }
+const PK: Record<string, string> = { 'Restaurants & cafés': 'restaurant', 'Temples & trusts': 'temple', 'Finance & services': 'finance', 'Schools & coaching': 'school', 'Creators & studios': 'studio', 'Hotels & homestays': 'homestay', 'Homestays & hotels': 'homestay', 'Clinics & diagnostics': 'clinic', 'Hospitals & clinics': 'clinic', 'Shops & online stores': 'shop', 'Small online stores': 'shop', 'Startups': 'startup' }
+const Ico = ({ t, ic }: { t: string; ic: ReactNode }) => { const src = photoFor(PK[t] || ''); return src ? <div className="ph"><img src={src} alt="" loading="lazy" /><span className="why-i">{ic}</span></div> : <span className="why-i">{ic}</span> }
 const STEPS = [['Discover', 'Understand the business and objectives.'], ['Design', 'Create the visual direction and user experience.'], ['Develop', 'Build a responsive, functional website.'], ['Launch', 'Deploy, test, and optimize.'], ['Evolve', 'Improve and scale the experience.']]
 const API = ((import.meta.env.VITE_API_URL as string) || '').trim().replace(/\/+$/, '').replace(/^(?!https?:\/\/)(.+)$/, 'https://$1')
 const KINDS = ['fin', 'vid', 'food', 'erp', 'tmp']
@@ -232,7 +233,7 @@ function Coastal({ go }: { go: (id: string) => void }) {
     <div className="coast-g">
       <div>
         <Reveal><div className="coast-towns" aria-label="Areas served">{TOWNS.map(t => <span key={t}><MapPin size={15} />{t}</span>)}<span className="more">& nearby towns</span></div></Reveal>
-        <div className="coast-a">{AUDIENCE.map(([ic, t, d], i) => <Reveal key={t} d={i * .08}><article className="coast-c"><span className="why-i">{ic}</span><h3>{t}</h3><p>{d}</p></article></Reveal>)}</div>
+        <div className="coast-a">{AUDIENCE.map(([ic, t, d], i) => <Reveal key={t} d={i * .08}><article className="coast-c"><Ico t={t} ic={ic} /><h3>{t}</h3><p>{d}</p></article></Reveal>)}</div>
         <Reveal d={.2}><div className="coast-b"><button className="fill" onClick={openWA}>DISCUSS YOUR BUSINESS ↗</button><a className="ghost" href="#work" onClick={e => { e.preventDefault(); go('work') }}>SEE MY WORK</a></div></Reveal>
       </div>
       <Reveal d={.15}><div className="coast-v">
@@ -261,7 +262,7 @@ function Industries({ go }: { go: (id: string) => void }) {
     <Reveal><span className="tag">WHO I BUILD FOR</span><h2>Websites for every<br className="dbr" /> <span className="ac">kind of business.</span></h2>
       <p className="mu ind-lead">If your customers look for you on their phone, you need a website that works there. Here is where I have already helped, and where I can help next.</p></Reveal>
     <div className="ind-g">{INDUSTRIES.map(([ic, t, d, ex], i) => <Reveal key={t} d={(i % 4) * .07}><article className="ind-c">
-      <span className="why-i">{ic}</span><h3>{t}</h3><p>{d}</p>
+      <Ico t={t} ic={ic} /><h3>{t}</h3><p>{d}</p>
       {ex ? <button className="ind-ex" onClick={() => { click(); go('work') }}>Built: {ex} <ArrowRight size={14} /></button> : <span className="ind-soon">Ready to build yours</span>}</article></Reveal>)}</div>
   </section>
 }
@@ -532,7 +533,7 @@ export default function App() {
         <HeroVideo />
       </section>
 
-      <div className="mq" role="region" aria-label="Technologies I work with"><div>{[...TECH, ...TECH].map(([f, n], i) => <TechLogo key={i} f={f} n={n} hide={i >= TECH.length} />)}</div></div>
+      <div className="mq" role="region" aria-label="Technologies I work with"><div>{[...TECH, ...TECH].map(([ic, n], i) => <span key={i} className="tc" aria-hidden={i >= TECH.length}><svg viewBox="0 0 24 24" width="26" height="26" fill={`#${ic.hex}`} aria-hidden><path d={ic.path} /></svg>{n}</span>)}</div></div>
       <section id="work" className="w" style={{ paddingBottom: 0 }}>
         <Reveal><h2>My work.<br />My digital craft.</h2><p className="mu" style={{ marginTop: 16 }}>Five live websites I built.</p></Reveal>
         {big.map((p, i) => <article key={p.n} className={`pj-big ${i % 2 ? 'rev' : ''}`}>
