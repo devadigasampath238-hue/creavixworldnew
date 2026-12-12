@@ -291,6 +291,22 @@ function Promo({ title, text, children }: { title: string; text: string; childre
   return <aside className="promo"><div className="promo-l"><Logo h={72} /></div><h3>{title}</h3><p>{text}</p>{children}</aside>
 }
 
+const SC: [string, string, string, string][] = [
+  ['sc-market', 'Marketing', 'Be found by local customers', 'Google visibility, social links and WhatsApp enquiries, built into the site from day one.'],
+  ['sc-uiux', 'UI / UX design', 'Clean screens people enjoy using', 'Simple layouts, clear buttons and a feel that suits your business.'],
+  ['sc-responsive', 'Responsive', 'One site, every screen', 'Phones, tablets and desktops all get a proper layout, and Google prefers it.'],
+  ['sc-process', 'Process', 'Plan, build, test, release', 'A clear path from idea to live website, with support after launch.'],
+  ['sc-dash', 'Dashboards', 'Admin panels and automation', 'See enquiries, bookings and numbers in one place, without spreadsheets.'],
+]
+function Showcase() {
+  const items = SC.filter(([k]) => photoFor(k))
+  if (!items.length) return null
+  return <section className="w sc" id="approach">
+    <Reveal><span className="tag">WHAT YOU GET</span><h2>Design, build,<br />launch, grow.</h2></Reveal>
+    <div className="sc-g">{items.map(([k, tg, t, d], i) => <Reveal key={k} d={i * .06}><article className={`sc-c sc-${k.slice(3)}`}><div className="sc-i"><img src={photoFor(k)} alt={t} loading="lazy" /></div><div className="sc-b"><span className="sc-t">{tg}</span><h3>{t}</h3><p>{d}</p></div></article></Reveal>)}</div>
+  </section>
+}
+
 function Reviews({ list, projects }: { list: Rv[]; projects: P[] }) {
   const [s, setS] = useState<'idle' | 'load' | 'ok' | 'err'>('idle'), [msg, setMsg] = useState(''), [rate, setRate] = useState(5), [hov, setHov] = useState(0)
   const pname = (id?: number | null) => projects.find(p => p.s === String(id))?.n
@@ -568,6 +584,7 @@ export default function App() {
         <div className="pr" ref={prRef}>{STEPS.map(([t, d], i) => <div key={t}><span className="tag">0{i + 1}</span><h3>{t}</h3><p>{d}</p></div>)}</div>
       </section>
 
+      <Showcase />
       <Reviews list={reviews} projects={projects} />
       <FAQ />
       <section id="contact" className="w ct">
