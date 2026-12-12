@@ -341,3 +341,7 @@ section.w{padding-top:clamp(56px,8vw,110px);padding-bottom:clamp(56px,8vw,110px)
 .ind-c:hover .ph img,.coast-c:hover .ph img{transform:scale(1.07)}
 .ph .why-i{position:absolute;z-index:1;left:14px;bottom:14px;margin:0!important;width:40px;height:40px;border-radius:12px}
 @media(max-width:560px){.mq .tc{padding:10px 18px;font-size:15px}}
+.why-c{--cp:26px}
+.why-c:hover .ph img{transform:scale(1.07)}
+.why-c .ph{margin-bottom:18px;z-index:1}
+.why-c .ph .why-i{margin:0!important}

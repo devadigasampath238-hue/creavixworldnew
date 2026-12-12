@@ -50,7 +50,7 @@ const TECH: [Ic, string][] = [[siReact, 'React'], [siNextdotjs, 'Next.js'], [siJ
 // optional real photos: drop files named restaurant, temple, finance, school, studio, homestay, clinic, shop, startup (.jpg/.png/.webp) into src/assets/photos
 const PHOTOS = import.meta.glob('./assets/photos/*.{jpg,jpeg,png,webp}', { eager: true, import: 'default' }) as Record<string, string>
 const photoFor = (k: string) => { const f = Object.keys(PHOTOS).find(q => /\/([^/]+)\.\w+$/.exec(q)?.[1] === k); return f ? PHOTOS[f] : undefined }
-const PK: Record<string, string> = { 'Restaurants & cafés': 'restaurant', 'Temples & trusts': 'temple', 'Finance & services': 'finance', 'Schools & coaching': 'school', 'Creators & studios': 'studio', 'Hotels & homestays': 'homestay', 'Homestays & hotels': 'homestay', 'Clinics & diagnostics': 'clinic', 'Hospitals & clinics': 'clinic', 'Shops & online stores': 'shop', 'Small online stores': 'shop', 'Startups': 'startup' }
+const PK: Record<string, string> = { 'Restaurants & cafés': 'restaurant', 'Temples & trusts': 'temple', 'Finance & services': 'finance', 'Schools & coaching': 'school', 'Creators & studios': 'studio', 'Hotels & homestays': 'homestay', 'Homestays & hotels': 'homestay', 'Clinics & diagnostics': 'clinic', 'Hospitals & clinics': 'clinic', 'Shops & online stores': 'shop', 'Small online stores': 'shop', 'Startups': 'startup', 'You talk to the developer': 'why-talk', 'Built around your business': 'why-built', 'Responsive everywhere': 'why-responsive', 'Real, live work': 'why-live' }
 const Ico = ({ t, ic }: { t: string; ic: ReactNode }) => { const src = photoFor(PK[t] || ''); return src ? <div className="ph"><img src={src} alt="" loading="lazy" /><span className="why-i">{ic}</span></div> : <span className="why-i">{ic}</span> }
 const STEPS = [['Discover', 'Understand the business and objectives.'], ['Design', 'Create the visual direction and user experience.'], ['Develop', 'Build a responsive, functional website.'], ['Launch', 'Deploy, test, and optimize.'], ['Evolve', 'Improve and scale the experience.']]
 const API = ((import.meta.env.VITE_API_URL as string) || '').trim().replace(/\/+$/, '').replace(/^(?!https?:\/\/)(.+)$/, 'https://$1')
@@ -378,7 +378,7 @@ function WhyUs() {
   const mv = (e: React.MouseEvent<HTMLElement>) => { const b = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--x', e.clientX - b.left + 'px'); e.currentTarget.style.setProperty('--y', e.clientY - b.top + 'px') }
   return <section className="w why" id="why">
     <Reveal><span className="tag">WHY CREAVIXWORLD</span><h2>Simple, direct,<br />done properly.</h2></Reveal>
-    <div className="why-g">{WHY.map(([ic, t, d], i) => <Reveal key={t} d={i * .08}><article className="why-c" onMouseMove={mv}><span className="why-i">{ic}</span><h3>{t}</h3><p>{d}</p></article></Reveal>)}</div>
+    <div className="why-g">{WHY.map(([ic, t, d], i) => <Reveal key={t} d={i * .08}><article className="why-c" onMouseMove={mv}><Ico t={t} ic={ic} /><h3>{t}</h3><p>{d}</p></article></Reveal>)}</div>
   </section>
 }
 
