@@ -106,6 +106,9 @@ main{padding:28px clamp(16px,3vw,40px) 60px;max-width:1200px;width:100%}
 .toast{background:#171a2c;border:1px solid var(--bd);padding:10px 16px;border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.5);animation:up .15s;pointer-events:auto}
 .toast.err{border-color:var(--er);color:#ffc2c9}.toast.ok{border-color:rgba(46,204,143,.5)}
 .chk{display:flex;align-items:center;gap:10px;color:var(--tx);font-size:14px;cursor:pointer}.chk input{width:18px;height:18px;accent-color:var(--ac)}
+.chip.s-new{color:#6fb0ff;border-color:rgba(40,120,255,.5)}.chip.s-contacted{color:var(--wa);border-color:rgba(245,166,35,.4)}.chip.s-won{color:var(--ok);border-color:rgba(46,204,143,.4)}.chip.s-lost{color:var(--er);border-color:rgba(255,107,122,.5)}
+.pipe{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:rgba(0,0,0,.18);border:1px solid var(--bd);border-radius:12px;padding:14px}.pipe .full{grid-column:1/-1}.pipe .fld{margin-top:0}
+@media(max-width:600px){.pipe{grid-template-columns:1fr}}
 @media(max-width:900px){
  .app{grid-template-columns:1fr}
  .side{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;z-index:40;flex-direction:row;padding:6px 8px calc(6px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--bd);background:rgba(10,11,22,.92)}
@@ -181,7 +184,7 @@ document.addEventListener('error',e=>{if(e.target&&e.target.tagName==='IMG')e.ta
 /* ---------- state ---------- */
 let token=ls.get('cwa-token')||'';
 const tokOk=t=>{const e=parseInt((t||'').split('.')[0],10);return e>Date.now()/1000+30};
-const S={sec:null,projects:[],reviews:[],enq:[],stats:[],loaded:false,tab:'overview',rf:'pending',ef:'all',q:'',open:null,add:false,health:''};
+const S={sec:null,projects:[],reviews:[],enq:[],stats:[],loaded:false,tab:'overview',rf:'pending',ef:'all',q:'',open:null,add:false,health:'',meta:{},chat:undefined,audit:undefined,links:{},es:'all',rp:'all'};
 
 /* ---------- API (relative URLs: this page is served by the backend) ---------- */
 async function api(path,o={}){
@@ -261,7 +264,7 @@ function startApp(){
   const c=ls.get('cwa-cache');if(c){try{Object.assign(S,JSON.parse(c),{loaded:true})}catch(e){}}
   render();
   loadAll().then(fillShots).catch(x=>toast('Could not load data: '+x.message,'err'));
-  loadSec();
+  loadSec();loadExtras();
   api('/api/health',{noLogout:true}).then(j=>{S.health=j.db;if(S.tab==='overview')render()}).catch(()=>{})
 }
 
@@ -269,6 +272,7 @@ function startApp(){
 const views={overview,sites,reviews,enq:enquiries,security};
 function render(){
   const pend=S.reviews.filter(r=>!r.approved).length,unr=S.enq.filter(e=>!e.read).length;
+  document.title=(unr?'('+unr+') ':'')+'CreavixWorld Admin';
   [['#b-rev',pend],['#b-enq',unr]].forEach(([s,n])=>{const b=$(s);b.textContent=n>99?'99+':n;b.classList.toggle('hidden',!n)});
   $('#b-sec').classList.toggle('hidden',!(S.sec&&!S.sec.checks.totp));
   document.querySelectorAll('.nav[data-act=tab]').forEach(n=>n.classList.toggle('on',n.dataset.id===S.tab));
@@ -289,25 +293,29 @@ function overview(){
   if(!S.loaded)return hd('Overview','Loading your data…')+skel();
   const tot=S.stats.reduce((a,s)=>a+s.n,0),today=(S.stats.find(s=>s.day===new Date().toISOString().slice(0,10))||{}).n||0;
   const pend=S.reviews.filter(r=>!r.approved),unr=S.enq.filter(e=>!e.read);
+  const due=dueList(),em=S.enq.filter(e=>e.emailed).length;
+  const dm=Object.fromEntries(S.stats.map(s=>[s.day,s.n])),sumDays=(a,b)=>{let t=0;for(let i=a;i<b;i++)t+=dm[new Date(Date.now()-i*864e5).toISOString().slice(0,10)]||0;return t},w1=sumDays(0,7),w0=sumDays(7,14),delta=w0?Math.round((w1-w0)/w0*100):(w1?100:0);
   const card=(l,n,i)=>`<div class="card stat"><span class="mu">${l}</span><div class="n">${n}</div><span class="ico">${ic(i)}</span></div>`;
   const warn=S.sec&&!S.sec.checks.totp?`<div class="card" style="border-color:rgba(245,166,35,.5);margin-bottom:14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><span class="mu" style="flex:1;min-width:200px"><b style="color:var(--wa)">Your login is not fully protected.</b> Turn on 2-step verification so a stolen password is useless.</span><button class="btn sm" data-act="tab" data-id="security">Open Security</button></div>`:'';
   return hd('Overview','Here is what is happening on your site.',`<button class="btn" data-act="refresh">${ic('refresh')}Refresh</button>`)+warn+
   `<div class="stats">${card('Websites',S.projects.length,'globe')}${card('Pending reviews',pend.length,'star')}${card('Unread enquiries',unr.length,'mail')}${card('Visits today',today,'grid')}</div>
-  <div class="g2"><div class="card"><h2>Visits, last 14 days <span class="chip">${tot} total</span></h2>${chart()}</div>
+  <div class="g2"><div class="card"><h2>Visits, last 14 days <span class="chip">${tot} total</span></h2><div class="meta" style="margin-bottom:10px"><span class="chip">${w1} this week</span><span class="chip ${delta>=0?'ok':'wa'}">${delta>=0?'▲':'▼'} ${Math.abs(delta)}% vs previous 7 days</span></div>${chart()}</div>
   <div class="card"><h2>Needs attention</h2>${
-    (!pend.length&&!unr.length)?'<p class="mu">All caught up. Nothing is waiting.</p>':
+    (!pend.length&&!unr.length&&!due.length)?'<p class="mu">All caught up. Nothing is waiting.</p>':due.slice(0,3).map(e=>`<div class="li"><span class="av">${esc((e.name||'?')[0].toUpperCase())}</span><div class="t"><b>Follow up: ${esc(e.name)}</b><span class="mu">Due ${esc(S.meta[e.id].follow_up)}</span></div><button class="btn sm" data-act="goenq" data-id="${e.id}">Open</button></div>`).join('')+
     unr.slice(0,3).map(e=>`<div class="li"><span class="av">${esc((e.name||'?')[0].toUpperCase())}</span><div class="t"><b>${esc(e.name)}</b><span class="mu">${esc(e.message)}</span></div><button class="btn sm" data-act="goenq" data-id="${e.id}">Open</button></div>`).join('')+
     pend.slice(0,3).map(r=>`<div class="li"><span class="av">${esc((r.name||'?')[0].toUpperCase())}</span><div class="t"><b>${esc(r.name)} ${stars(r.rating)}</b><span class="mu">${esc(r.text)}</span></div><button class="btn sm pr" data-act="appRev" data-id="${r.id}">Approve</button></div>`).join('')}</div></div>
-  <div class="card"><h2>System</h2><div class="meta"><span class="chip ok">● Backend online</span><span class="chip">Database: ${esc(S.health||'…')}</span><button class="btn sm" data-act="aitest">${ic('spark')}Test AI</button></div></div>`
+  <div class="g2"><div class="card"><h2>System</h2><div class="meta"><span class="chip ok">● Backend online</span><span class="chip">Database: ${esc(S.health||'…')}</span><span class="chip ${em===S.enq.length?'ok':'wa'}">Enquiry emails sent: ${em}/${S.enq.length}</span></div>
+  <div class="acts" style="margin-top:14px"><button class="btn sm" data-act="aitest">${ic('spark')}Test AI</button><button class="btn sm" data-act="links">${ic('refresh')}Check website links</button><button class="btn sm" data-act="backup">${ic('file')}Download backup</button></div></div>${chatCard()}</div>`
 }
 function siteCard(p){
   const tmp=String(p.id).startsWith('tmp');
   return `<div class="card site ${tmp?'saving':''}"><div class="shot">${p.shot_url?`<img loading="lazy" src="${esc(p.shot_url)}" alt="">`:''}<div class="ph">${tmp?'Saving…':'Preview generating…'}</div></div>
-  <div class="bd"><div class="meta">${p.featured?'<span class="chip ft">★ Featured</span>':''}<span class="chip">${esc(p.category||'No category')}</span></div>
+  <div class="bd"><div class="meta">${p.featured?'<span class="chip ft">★ Featured</span>':''}<span class="chip">${esc(p.category||'No category')}</span>${linkChip(p)}</div>
   <h3>${esc(p.title)}</h3><p>${p.ai?'<span class="spin" style="display:inline-block;vertical-align:-3px;margin-right:6px"></span>AI is writing a description…':esc(p.description||'No description yet.')}</p>
   <div class="acts"><a class="btn sm ic" href="${esc(p.url)}" target="_blank" rel="noopener" title="Open site">${ic('ext')}</a>
   <button class="btn sm" data-act="editSite" data-id="${p.id}">${ic('edit')}Edit</button>
   <button class="btn sm ic" data-act="shot" data-id="${p.id}" title="Refresh screenshot">${ic('refresh')}</button>
+  <button class="btn sm ic" data-act="feat" data-id="${p.id}" title="${p.featured?'Remove from featured':'Make featured'}" ${p.featured?'style="color:var(--wa)"':''}>${ic('star')}</button>
   <button class="btn sm ic" data-act="up" data-id="${p.id}" title="Move up">${ic('up')}</button><button class="btn sm ic" data-act="down" data-id="${p.id}" title="Move down">${ic('down')}</button>
   <button class="btn sm ic dg r" data-act="delSite" data-id="${p.id}" data-confirm="1" title="Delete">${ic('trash')}</button></div></div></div>`
 }
@@ -318,27 +326,61 @@ function sites(){
   <label class="fld" style="align-content:end"><span class="chk"><input type="checkbox" name="featured">Featured (large layout)</span></label>
   <label class="fld full">Description (leave empty and AI writes it in the background)<textarea name="description" maxlength="600"></textarea></label>
   <div class="full mact" style="margin:0"><button type="button" class="btn" data-act="addToggle">Cancel</button><button class="btn pr" type="submit">${ic('plus')}Add website</button></div></form>`:'';
-  return hd('Websites',S.projects.length+' live website'+(S.projects.length===1?'':'s'),`<button class="btn pr" data-act="addToggle">${ic('plus')}Add website</button>`)+form+
+  return hd('Websites',S.projects.length+' live website'+(S.projects.length===1?'':'s'),`<div class="acts" style="margin:0"><button class="btn" data-act="links">${ic('refresh')}Check links</button><button class="btn pr" data-act="addToggle">${ic('plus')}Add website</button></div>`)+form+
   (!S.loaded?'<div class="sites">'+'<div class="sk" style="height:300px"></div>'.repeat(3)+'</div>':S.projects.length?`<div class="sites">${S.projects.map(siteCard).join('')}</div>`:empty('No websites yet. Add your first one.'))
 }
 function reviews(){
-  const f=S.rf,list=S.reviews.filter(r=>f==='all'||(f==='pending'?!r.approved:!!r.approved));
+  const f=S.rf,list=S.reviews.filter(r=>f==='all'||(f==='pending'?!r.approved:!!r.approved)).filter(r=>S.rp==='all'||String(r.project_id)===String(S.rp));
   const pn=id=>(S.projects.find(p=>String(p.id)===String(id))||{}).title;
   const tab=(k,l)=>`<button class="${f===k?'on':''}" data-act="rvf" data-id="${k}">${l}</button>`;
-  return hd('Reviews','Approve reviews so they appear on your website.')+`<div class="tabs">${tab('pending','Pending ('+S.reviews.filter(r=>!r.approved).length+')')}${tab('approved','Approved')}${tab('all','All')}</div>`+
+  return hd('Reviews','Approve reviews so they appear on your website.')+`<div class="tabs">${tab('pending','Pending ('+S.reviews.filter(r=>!r.approved).length+')')}${tab('approved','Approved')}${tab('all','All')}<select id="rvp" class="search" style="width:auto"><option value="all">All websites</option>${S.projects.map(p=>`<option value="${esc(p.id)}"${String(p.id)===String(S.rp)?' selected':''}>${esc(p.title)}</option>`).join('')}</select></div>`+
   (!S.loaded?'<div class="sk" style="height:140px"></div>':list.length?list.map(r=>`<div class="row"><div class="rh" style="cursor:default"><span class="av">${esc((r.name||'?')[0].toUpperCase())}</span><div class="t"><b>${esc(r.name)} ${stars(r.rating)}</b><span class="mu">${esc(r.role||'')}${pn(r.project_id)?' · '+esc(pn(r.project_id)):''} · ${ago(r.created)}</span></div><span class="chip ${r.approved?'ok':'wa'}">${r.approved?'Approved':'Pending'}</span></div>
   <div class="rb"><div class="msg">${esc(r.text)}</div><div class="acts" style="margin:0">${r.approved?'':`<button class="btn sm pr" data-act="appRev" data-id="${r.id}">${ic('check')}Approve</button>`}<button class="btn sm dg" data-act="delRev" data-id="${r.id}" data-confirm="1">${ic('trash')}Delete</button></div></div></div>`).join(''):empty('Nothing here.'))
 }
-function enquiries(){
-  const tab=(k,l)=>`<button class="${S.ef===k?'on':''}" data-act="enqf" data-id="${k}">${l}</button>`;
-  return hd('Enquiries',S.enq.length+' total · '+S.enq.filter(e=>!e.read).length+' unread',`<button class="btn pr" data-act="pdf">${ic('file')}Download statement (PDF)</button>`)+`<div class="tabs">${tab('all','All')}${tab('unread','Unread')}<input id="enqq" class="search" placeholder="Search name, email, message…" value="${esc(S.q)}"></div><div id="elist"></div>`
+const ST=[['new','New'],['contacted','Contacted'],['won','Won'],['lost','Lost']];
+const stOf=e=>(S.meta[e.id]&&S.meta[e.id].status)||'new';
+const stName=k=>(ST.find(x=>x[0]===k)||ST[0])[1];
+const localDay=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dueList=()=>{const t=localDay();return S.enq.filter(e=>{const m=S.meta[e.id];return m&&m.follow_up&&m.follow_up<=t&&m.status!=='won'&&m.status!=='lost'})};
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+async function loadExtras(){   // optional backend extras (admin_extras.py); the dashboard still works without them
+  const g=u=>api(u,{noLogout:true}).catch(()=>null);
+  const [m,c,a]=await Promise.all([g('/api/admin/enquiry-meta'),g('/api/admin/chat-insights'),g('/api/admin/audit')]);
+  if(m&&typeof m==='object'&&!Array.isArray(m))S.meta=m;
+  S.chat=c&&c.recent?c:null;S.audit=Array.isArray(a)?a:null;
+  if(token&&(!document.activeElement||document.activeElement.tagName!=='TEXTAREA'))render()
 }
-function enqList(){const q=S.q.toLowerCase();return S.enq.filter(e=>(S.ef==='all'||!e.read)&&(!q||[e.name,e.email,e.business,e.message].join(' ').toLowerCase().includes(q)))}
+const linkChip=p=>{const L=S.links[p.id];return L?`<span class="chip ${L.ok?'ok':'wa'}">${L.ok?'● Online':'● '+(L.status?'Error '+L.status:'Unreachable')}${L.ms?' · '+L.ms+' ms':''}</span>`:''};
+function chatCard(){
+  const c=S.chat;
+  if(c===undefined)return '<div class="card"><h2>Chatbot insights</h2><p class="mu">Loading…</p></div>';
+  if(!c)return '<div class="card"><h2>Chatbot insights</h2><p class="mu">Not available yet. Add admin_extras.py to your backend to see what visitors ask your chatbot.</p></div>';
+  const pct=c.total?Math.round(c.basic/c.total*100):0;
+  return `<div class="card"><h2>Chatbot insights <span class="chip">${c.total} question${c.total===1?'':'s'}</span></h2>
+  <div class="meta" style="margin-bottom:6px"><span class="chip ${pct>40?'wa':'ok'}">${pct}% answered by the built-in FAQ</span></div>
+  ${c.recent.length?c.recent.slice(0,6).map(q=>`<div class="li"><div class="t"><b>${esc(q.question)}</b><span class="mu">${ago(q.created)}</span></div>${q.basic?'<span class="chip wa">FAQ</span>':''}</div>`).join(''):'<p class="mu">No questions yet.</p>'}</div>`
+}
+function auditCard(){
+  const a=S.audit;let body;
+  if(a===undefined)body='<p class="mu">Loading…</p>';
+  else if(a===null)body='<p class="mu">Not available yet. Add admin_extras.py to your backend to record admin actions.</p>';
+  else body=`<div style="overflow:auto"><table class="log"><thead><tr><th>When</th><th>Action</th><th>Detail</th></tr></thead><tbody>${a.map(l=>`<tr><td>${esc(new Date(l.ts*1000).toLocaleString([],{dateStyle:'medium',timeStyle:'short'}))}</td><td>${esc(l.action)}</td><td class="mu">${esc(l.detail||'')}</td></tr>`).join('')||'<tr><td colspan="3" class="mu">No admin actions recorded yet.</td></tr>'}</tbody></table></div>`;
+  return `<div class="card" style="margin-top:14px"><h2>Admin activity log</h2>${body}</div>`
+}
+function enquiries(){
+  const tab=(k,l)=>`<button class="${S.ef===k?'on':''}" data-act="enqf" data-id="${k}">${l}</button>`,stab=(k,l,n)=>`<button class="${S.es===k?'on':''}" data-act="esf" data-id="${k}">${l}${n==null?'':' ('+n+')'}</button>`,cnt=k=>S.enq.filter(e=>stOf(e)===k).length;
+  return hd('Enquiries',S.enq.length+' total · '+S.enq.filter(e=>!e.read).length+' unread',`<div class="acts" style="margin:0"><button class="btn" data-act="csv">${ic('file')}Export CSV</button><button class="btn pr" data-act="pdf">${ic('file')}Download statement (PDF)</button></div>`)+
+  `<div class="tabs">${tab('all','All')}${tab('unread','Unread')}<input id="enqq" class="search" placeholder="Search name, email, message…" value="${esc(S.q)}"></div>`+
+  `<div class="tabs">${stab('all','Any status')}${ST.map(([k,l])=>stab(k,l,cnt(k))).join('')}</div><div id="elist"></div>`
+}
+function enqList(){const q=S.q.toLowerCase();return S.enq.filter(e=>(S.ef==='all'||!e.read)&&(S.es==='all'||stOf(e)===S.es)&&(!q||[e.name,e.email,e.business,e.message].join(' ').toLowerCase().includes(q)))}
 function fillEnq(){
-  const l=enqList();
-  $('#elist').innerHTML=!S.loaded?'<div class="sk" style="height:140px"></div>':l.length?l.map(e=>{const o=S.open==e.id;return `<div class="row" id="e${e.id}"><div class="rh" data-act="toggleEnq" data-id="${e.id}"><span class="av">${esc((e.name||'?')[0].toUpperCase())}</span><div class="t"><b>${esc(e.name)} ${e.read?'':'<span class="dot" style="display:inline-block;margin-left:6px"></span>'}</b><span class="mu">${esc(e.email)} · ${ago(e.created)}</span></div><span class="chip">${esc(e.type||'')}</span></div>
+  const l=enqList(),today=localDay();
+  $('#elist').innerHTML=!S.loaded?'<div class="sk" style="height:140px"></div>':l.length?l.map(e=>{const o=S.open==e.id,m=S.meta[e.id]||{},st=m.status||'new',late=m.follow_up&&m.follow_up<=today&&st!=='won'&&st!=='lost';
+  return `<div class="row" id="e${e.id}"><div class="rh" data-act="toggleEnq" data-id="${e.id}"><span class="av">${esc((e.name||'?')[0].toUpperCase())}</span><div class="t"><b>${esc(e.name)} ${e.read?'':'<span class="dot" style="display:inline-block;margin-left:6px"></span>'}</b><span class="mu">${esc(e.email)} · ${ago(e.created)}</span></div>${late?'<span class="chip wa">Follow-up due</span>':''}<span class="chip s-${esc(st)}">${esc(stName(st))}</span><span class="chip">${esc(e.type||'')}</span></div>
   ${o?`<div class="rb"><div class="meta"><span class="chip">${esc(e.business||'No business name')}</span><span class="chip">${esc(e.budget||'')}</span><span class="chip ${e.emailed?'ok':'wa'}">${e.emailed==2?'Emailed via Formspree':e.emailed?'Emailed':'Not emailed'}</span></div><div class="msg">${esc(e.message)}</div>
-  <div class="acts" style="margin:0"><a class="btn sm pr" href="mailto:${esc(e.email)}?subject=${encodeURIComponent('Re: your website enquiry')}">${ic('reply')}Reply</a><button class="btn sm" data-act="draft" data-id="${e.id}">${ic('spark')}AI draft</button><button class="btn sm" data-act="copy" data-id="${esc(e.email)}">${ic('copy')}Copy email</button><button class="btn sm" data-act="readEnq" data-id="${e.id}">${e.read?'Mark unread':'Mark read'}</button><button class="btn sm dg r" data-act="delEnq" data-id="${e.id}" data-confirm="1">${ic('trash')}Delete</button></div></div>`:''}</div>`}).join(''):empty('No enquiries found.')
+  <div class="pipe"><label class="fld">Status<select data-meta="status">${ST.map(([k,n])=>`<option value="${k}"${k===st?' selected':''}>${n}</option>`).join('')}</select></label><label class="fld">Follow-up date<input type="date" data-meta="follow_up" value="${esc(m.follow_up||'')}"></label><label class="fld full">Private notes (only you see these)<textarea data-meta="notes" maxlength="1000" placeholder="Call notes, quote sent, next step…">${esc(m.notes||'')}</textarea></label><div class="full acts" style="margin:0"><button class="btn sm pr" data-act="saveMeta" data-id="${e.id}">${ic('check')}Save pipeline</button></div></div>
+  <div class="acts" style="margin:0"><a class="btn sm pr" href="mailto:${esc(e.email)}?subject=${encodeURIComponent('Re: your website enquiry')}">${ic('reply')}Reply</a><a class="btn sm" target="_blank" rel="noopener" href="https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(e.email)}&su=${encodeURIComponent('Re: your website enquiry')}">${ic('mail')}Gmail</a><button class="btn sm" data-act="draft" data-id="${e.id}">${ic('spark')}AI draft</button><button class="btn sm" data-act="copy" data-id="${esc(e.email)}">${ic('copy')}Copy email</button><button class="btn sm" data-act="readEnq" data-id="${e.id}">${e.read?'Mark unread':'Mark read'}</button><button class="btn sm dg r" data-act="delEnq" data-id="${e.id}" data-confirm="1">${ic('trash')}Delete</button></div></div>`:''}</div>`}).join(''):empty('No enquiries found.')
 }
 
 
@@ -370,7 +412,7 @@ function security(){
     <div class="li"><div class="t"><b>${S.sec.idle_min} min</b><span class="mu">of inactivity signs you out automatically</span></div></div>
     <div class="li"><div class="t"><b>${S.sec.max_hours} hours</b><span class="mu">maximum length of any session</span></div></div>
     <div class="li"><div class="t"><b>Sign out everywhere</b><span class="mu" style="white-space:normal">Ends every session on every device, for example if you lost your phone or used a shared computer.</span></div><button class="btn sm dg" data-act="logoutAll" data-confirm="1">${ic('out')}Sign out all</button></div></div></div>
-  <div class="card"><h2>Recent sign-in activity</h2><div style="overflow:auto"><table class="log"><thead><tr><th>When</th><th>What happened</th><th>IP address</th><th>Device</th></tr></thead><tbody>${rows||'<tr><td colspan="4" class="mu">No activity recorded yet.</td></tr>'}</tbody></table></div></div>`
+  <div class="card"><h2>Recent sign-in activity</h2><div style="overflow:auto"><table class="log"><thead><tr><th>When</th><th>What happened</th><th>IP address</th><th>Device</th></tr></thead><tbody>${rows||'<tr><td colspan="4" class="mu">No activity recorded yet.</td></tr>'}</tbody></table></div></div>`+auditCard()
 }
 
 /* ---------- optimistic actions ---------- */
@@ -415,11 +457,32 @@ function closeModal(){$('#modal').classList.add('hidden');$('#modal').innerHTML=
 
 const ACT={
   tab:id=>{S.tab=id;location.hash=id;render();scrollTo(0,0)},
-  refresh:async(id,b)=>{b.disabled=true;try{await loadAll();toast('Updated','ok')}catch(x){toast(x.message,'err')}b.disabled=false},
+  refresh:async(id,b)=>{b.disabled=true;try{await loadAll();loadExtras();toast('Updated','ok')}catch(x){toast(x.message,'err')}b.disabled=false},
   logout:()=>{api('/api/admin/logout',{method:'POST',noLogout:true}).catch(()=>{});logout()},
   logoutAll:async(id,b)=>{b.disabled=true;try{await api('/api/admin/logout-all',{method:'POST',noLogout:true});logout('Signed out on all devices. Sign in again.')}catch(x){toast(x.message,'err');b.disabled=false}},
-  secRefresh:()=>loadSec(true),
-  goenq:id=>{S.tab='enq';S.open=id;location.hash='enq';render();ACT.readEnq(id,null,true);setTimeout(()=>{const e=document.getElementById('e'+id);e&&e.scrollIntoView({block:'center'})},30)},
+  secRefresh:()=>{loadSec(true);loadExtras()},
+  esf:id=>{S.es=id;render()},
+  saveMeta:async(id,b)=>{const row=document.getElementById('e'+id);if(!row)return;const v=k=>row.querySelector('[data-meta="'+k+'"]').value;
+    const m={status:v('status'),follow_up:v('follow_up'),notes:v('notes').trim()},old=S.meta[id];S.meta[id]=m;b.disabled=true;
+    try{await api('/api/admin/enquiry-meta/'+id,{method:'POST',body:m});toast('Pipeline saved','ok')}
+    catch(x){if(old)S.meta[id]=old;else delete S.meta[id];toast(x.message.indexOf('Request failed')===0?'Backend is missing admin_extras.py, so the pipeline cannot be saved yet':'Save failed: '+x.message,'err')}
+    b.disabled=false;render()},
+  csv:()=>{const l=enqList();if(!l.length)return toast('No enquiries to export','err');
+    const q=v=>{let t=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
+    const rows=[['ID','Received (UTC)','Name','Email','Business','Type','Budget','Message','Read','Status','Follow-up date','Notes']].concat(l.map(e=>{const m=S.meta[e.id]||{};return [e.id,e.created,e.name,e.email,e.business,e.type,e.budget,e.message,e.read?'yes':'no',stName(m.status||'new'),m.follow_up||'',m.notes||'']}));
+    dl('enquiries-'+localDay()+'.csv','\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv;charset=utf-8');toast('CSV downloaded','ok')},
+  feat:async id=>{const p=S.projects[byId(S.projects,id)];if(!p||String(id).startsWith('tmp'))return;p.featured=p.featured?0:1;render();
+    try{await api('/api/projects/'+id,{method:'PATCH',body:{featured:p.featured}});save();toast(p.featured?'Marked as featured':'Removed from featured','ok')}
+    catch(x){p.featured=p.featured?0:1;render();toast('Failed: '+x.message,'err')}},
+  links:async(id,b)=>{if(b)b.disabled=true;toast('Checking your websites…');
+    try{const j=await api('/api/admin/check-links',{method:'POST'});S.links=Object.fromEntries(j.map(x=>[x.id,x]));const bad=j.filter(x=>!x.ok).length;render();toast(bad?bad+' website(s) not responding':'All websites are online',bad?'err':'ok')}
+    catch(x){toast(x.message.indexOf('Request failed (404')===0?'Backend is missing admin_extras.py':x.message,'err')}
+    if(b&&b.isConnected)b.disabled=false},
+  backup:async(id,b)=>{b.disabled=true;let j,src='server';
+    try{j=await api('/api/admin/export',{noLogout:true})}catch(x){j={projects:S.projects.filter(p=>!String(p.id).startsWith('tmp')),reviews:S.reviews,enquiries:S.enq,enquiry_meta:S.meta};src='dashboard'}
+    j.exported_at=new Date().toISOString();dl('creavix-backup-'+j.exported_at.slice(0,10)+'.json',JSON.stringify(j,null,2),'application/json');
+    toast(src==='server'?'Full backup downloaded':'Backup built from the dashboard data','ok');b.disabled=false},
+  goenq:id=>{S.tab='enq';S.es='all';S.ef='all';S.q='';S.open=id;location.hash='enq';render();ACT.readEnq(id,null,true);setTimeout(()=>{const e=document.getElementById('e'+id);e&&e.scrollIntoView({block:'center'})},30)},
   aitest:async(id,b)=>{b.disabled=true;try{const j=await api('/api/admin/ai-test');toast(j.ok?'AI is working ('+j.model+')':'AI error: '+j.error,j.ok?'ok':'err')}catch(x){toast(x.message,'err')}b.disabled=false},
   /* websites */
   addToggle:()=>{S.add=!S.add;render()},
@@ -453,8 +516,9 @@ const ACT={
   copy:async id=>{try{await navigator.clipboard.writeText(id);toast('Email copied','ok')}catch(e){toast(id)}},
   draft:async(id,b)=>{const e=S.enq[byId(S.enq,id)];b.disabled=true;b.innerHTML='<span class="spin"></span> Writing…';
     try{const j=await api('/api/admin/draft-reply',{method:'POST',body:{id:Number(id)}});
-      openModal(`<h3>AI draft reply</h3><textarea id="dtx" style="min-height:240px">${esc(j.draft)}</textarea><div class="mact"><button class="btn" data-act="closeModal">Close</button><button class="btn" data-act="copyDraft">${ic('copy')}Copy</button><a class="btn pr" id="dmail" href="#">${ic('reply')}Open in mail app</a></div>`);
-      $('#dmail').onclick=ev=>{ev.currentTarget.href='mailto:'+e.email+'?subject='+encodeURIComponent('Re: your website enquiry')+'&body='+encodeURIComponent($('#dtx').value)}
+      openModal(`<h3>AI draft reply</h3><textarea id="dtx" style="min-height:240px">${esc(j.draft)}</textarea><div class="mact"><button class="btn" data-act="closeModal">Close</button><button class="btn" data-act="copyDraft">${ic('copy')}Copy</button><a class="btn" id="dgm" href="#" target="_blank" rel="noopener">${ic('mail')}Open in Gmail</a><a class="btn pr" id="dmail" href="#">${ic('reply')}Open in mail app</a></div>`);
+      $('#dmail').onclick=ev=>{ev.currentTarget.href='mailto:'+e.email+'?subject='+encodeURIComponent('Re: your website enquiry')+'&body='+encodeURIComponent($('#dtx').value)};
+      $('#dgm').onclick=ev=>{ev.currentTarget.href='https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(e.email)+'&su='+encodeURIComponent('Re: your website enquiry')+'&body='+encodeURIComponent($('#dtx').value)}
     }catch(x){toast(x.message,'err')}b.disabled=false;b.innerHTML=ic('spark')+'AI draft'},
   pdf:(id,b)=>enqPdf(b),
   copyDraft:async()=>{try{await navigator.clipboard.writeText($('#dtx').value);toast('Copied','ok')}catch(e){$('#dtx').select()}}
@@ -466,6 +530,7 @@ document.addEventListener('click',e=>{
   const f=ACT[b.dataset.act];if(f){if(b.tagName==='A')e.preventDefault();f(b.dataset.id,b,e)}
 });
 document.addEventListener('input',e=>{if(e.target.id==='enqq'){S.q=e.target.value;fillEnq()}});
+document.addEventListener('change',e=>{if(e.target.id==='rvp'){S.rp=e.target.value;render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
 document.addEventListener('submit',async e=>{
   const f=e.target;

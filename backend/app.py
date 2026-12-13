@@ -443,6 +443,7 @@ def admin_page():
     return Response((BASE / 'admin.html').read_text(encoding='utf-8').replace('__TURNSTILE_SITEKEY__', key), mimetype='text/html', headers={'Cache-Control': 'no-store'})
 @app.get('/favicon.ico')
 def favicon(): return '', 204
+import admin_extras; admin_extras.register(app, db, need_admin)
 init()
 if not os.getenv('VERCEL'):
     for _p in db('select id,url from projects where shot is null'): shoot_async(_p['id'], _p['url'])  # retry any missing previews on start
