@@ -147,7 +147,7 @@ function Planner() {
     <div className="pl"><div className="pl-in"><textarea value={txt} onChange={e => setTxt(e.target.value)} maxLength={400} rows={4} placeholder="e.g. A homestay near Udupi that wants room enquiries and a photo gallery" aria-label="Describe your business" />
       <div className="pl-ch">{IDEAS.map(x => <button key={x} onClick={() => { setTxt(x); run(x) }}>{x}</button>)}</div>
       <button className="fill" onClick={() => run()} disabled={busy}>{busy ? 'THINKING…' : 'GET A DRAFT PLAN'}</button>{err && <div className="er" role="alert">{err}</div>}</div>
-      {busy && <div className="pl-out sk" aria-label="Generating"><i /><i /><i /><i /><i /></div>}
+      {busy && <div className="pl-out sk" aria-label="Generating"><Thinking steps={PLAN_STEPS} /><i /><i /><i /><i /><i /></div>}
       {!plan && !busy && <motion.div className="pl-out pl-ex" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
         <div className="pl-ex-h"><span className="tag">EXAMPLE DRAFT</span><span className="mu">This is what your plan will look like</span></div>
         <p className="pl-ex-q">“{EX.q}”</p>
@@ -160,7 +160,30 @@ function Planner() {
         <p className="mu">{plan.next_step}</p><div><button className="fill" onClick={discuss}>DISCUSS THIS PLAN ↗</button></div></motion.div>}
     </div></section>
 }
-type Msg = { role: 'user' | 'model'; text: string; err?: boolean }
+type Msg = { role: 'user' | 'model'; text: string; err?: boolean; fx?: boolean }
+const CHAT_STEPS = ['Reading your question…', 'Checking Sampath’s work and services…', 'Writing a reply…']
+const PLAN_STEPS = ['Reading your business…', 'Choosing pages and features…', 'Picking the right tech…']
+function Thinking({ steps }: { steps: string[] }) {
+  const [s, setS] = useState(0)
+  useEffect(() => { const t = setInterval(() => setS(v => v + 1), 1000); return () => clearInterval(t) }, [])
+  const i = Math.min(Math.floor(s / 2), steps.length - 1)
+  return <span className="think" role="status"><span className="think-d"><i /><i /><i /></span><AnimatePresence mode="wait"><motion.span key={s >= 9 ? 'slow' : i} className="think-t" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: .2 }}>{s >= 9 ? 'Still working… the server may be waking up. Thanks for waiting.' : steps[i]}</motion.span></AnimatePresence></span>
+}
+function Typed({ text }: { text: string }) {
+  const w = text.split(/(\s+)/), [n, setN] = useState(0), rm = useReducedMotion()
+  useEffect(() => { if (rm || n >= w.length) return; const t = setTimeout(() => setN(v => Math.min(v + 2, w.length)), 22); return () => clearTimeout(t) }, [n, w.length, rm])
+  return <>{rm ? text : w.slice(0, n).join('')}</>
+}
+const INSTANT: [RegExp, string][] = [
+  [/start|begin|contact|whatsapp|call|talk|reach|hire/i, 'Message me on WhatsApp or send the contact form. We talk through your goals, then move through Discover, Design, Develop, Launch and Evolve.'],
+  [/service|offer|what do you (do|build|make)/i, 'I offer: ' + SERVICES.map(x => x[0]).join(', ') + '. Tell me about your business and I’ll suggest where to start.'],
+  [/best work|your work|portfolio|show me|examples?/i, 'Scroll up to the Work section: it has live websites I’ve built (a hotel, a temple, a financial company and more). Tap any card to open the real site.'],
+  [/price|cost|charge|how much|budget|rate/i, 'It depends on the pages and features you need. Tell me about your project through the contact form or WhatsApp, and I’ll give you a clear quote.'],
+  [/how long|time|days|weeks|deadline|duration/i, 'It depends on the size of the website. After you share your requirements, I confirm a realistic schedule with you before we begin.'],
+  [/redesign|existing|old website|revamp/i, 'Yes. Website redesign is one of my services: I modernise the site without losing what already works.'],
+  [/tech|stack|react|node|language|framework/i, 'React, Next.js, JavaScript, Node.js, Express, MongoDB, PostgreSQL, Java, Spring Boot, Flutter, Tailwind CSS and Framer Motion.'],
+  [/where|location|kundapura|udupi|mangal|karnataka/i, 'I’m based in Kundapura and build websites for businesses across coastal Karnataka: Kundapura, Udupi, Mangaluru and nearby towns.'],
+]
 const QUICK = ['What services do you offer?', 'Show me your best work', 'How do I start a project?']
 function Chatbot() {
   const [open, setOpen] = useState(false), [msgs, setMsgs] = useState<Msg[]>([]), [txt, setTxt] = useState(''), [busy, setBusy] = useState(false)
@@ -169,11 +192,13 @@ function Chatbot() {
   const send = async (t: string) => {
     t = t.trim(); if (!t || busy) return
     const next: Msg[] = [...msgs, { role: 'user', text: t }]; setMsgs(next); setTxt(''); setBusy(true); tone(520, .06)
+    const hit = INSTANT.find(([re]) => re.test(t))
+    if (hit) { await new Promise(r => setTimeout(r, 380)); setMsgs([...next, { role: 'model', text: hit[1], fx: true }]); setBusy(false); return }
     try {
       if (!API) throw new Error('The assistant is not connected yet.')
       const r = await fetch(`${API}/api/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: next.filter(m => !m.err) }) }); const j = await r.json()
       if (!r.ok) throw new Error(j.error || 'Something went wrong.')
-      setMsgs([...next, { role: 'model', text: j.reply }])
+      setMsgs([...next, { role: 'model', text: j.reply, fx: true }])
     } catch (e) { const m = (e as Error).message; setMsgs([...next, { role: 'model', err: true, text: m === 'Failed to fetch' ? 'I couldn’t reach the server. Please try again, or use the contact form.' : m }]) }
     setBusy(false)
   }
@@ -183,9 +208,9 @@ function Chatbot() {
       <div className="cb-h"><Logo h={36} /><div><b>Quick questions</b><small>Automated assistant · Sampath replies personally on WhatsApp</small></div></div>
       <div className="cb-b" data-lenis-prevent>
         <div className="cb-m bot">Hi! I’m an automated assistant. I can answer quick questions about services and projects. For anything specific, message Sampath on WhatsApp.</div>
-        {msgs.map((m, i) => <motion.div key={i} className={`cb-m ${m.role === 'user' ? 'me' : 'bot'}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>{m.text}</motion.div>)}
+        {msgs.map((m, i) => <motion.div key={i} className={`cb-m ${m.role === 'user' ? 'me' : 'bot'}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>{m.fx ? <Typed text={m.text} /> : m.text}</motion.div>)}
         {!msgs.length && <div className="cb-q">{QUICK.map(q => <button key={q} onClick={() => send(q)}>{q}</button>)}</div>}
-        {busy && <div className="cb-m bot cb-t" aria-label="Typing"><i /><i /><i /></div>}<div ref={end} /></div>
+        {busy && <div className="cb-m bot"><Thinking steps={CHAT_STEPS} /></div>}<div ref={end} /></div>
       <form className="cb-i" onSubmit={e => { e.preventDefault(); send(txt) }}><input value={txt} onChange={e => setTxt(e.target.value)} placeholder="Type your question…" maxLength={500} aria-label="Message" /><button aria-label="Send" disabled={busy || !txt.trim()}><Send size={18} /></button></form>
     </motion.div>}</AnimatePresence></>
 }
@@ -318,12 +343,19 @@ function Reviews({ list, projects }: { list: Rv[]; projects: P[] }) {
       if (!r.ok) throw new Error(j.error || 'Could not submit your review.'); setS('ok'); f.reset(); setRate(5); tone(600, .3)
     } catch (x) { setS('err'); setMsg((x as Error).message === 'Failed to fetch' ? 'Could not reach the server. Please try again.' : (x as Error).message || 'Could not submit your review.') }
   }
+  const n = list.length, a = avg(list)
   return <section id="reviews" className="w">
-    <Reveal><h2>Client reviews.</h2></Reveal>
-    {list.length ? <div className="rv">{list.map((r, i) => <Reveal key={r.id} d={i * .08}><figure><Stars n={r.rating} /><blockquote>{r.text}</blockquote><figcaption>{r.name}{r.role && <span className="mu"> · {r.role}</span>}</figcaption>{pname(r.project_id) && <span className="tag">Website: {pname(r.project_id)}</span>}</figure></Reveal>)}</div>
-      : <p className="mu" style={{ marginTop: 16 }}>No reviews yet. Worked with me? Be the first.</p>}
+    <Reveal><span className="tag">CLIENT REVIEWS</span><h2>Straight from<br />my clients.</h2></Reveal>
+    <Reveal d={.1}><div className="rvh">
+      <div className="rvh-top">
+        {n ? <div className="rvh-sc"><b>{a.toFixed(1)}</b><div><Stars n={a} /><span>{n} approved review{n > 1 ? 's' : ''}</span></div></div> : <div className="rvh-sc"><b>★</b><div><span>Reviews from real clients</span></div></div>}
+        <p>Every review is checked by me before it appears here.</p>
+      </div>
+      {n ? <div className={`rvh-g${n < 3 ? ' few' : ''}`}>{list.map((r, i) => <Reveal key={r.id} d={i * .08}><figure className={i === 0 && n >= 3 ? 'feat' : ''}><span className="rvh-q" aria-hidden>“</span><Stars n={r.rating} /><blockquote>{r.text}</blockquote><figcaption><span className="av" aria-hidden>{(r.name || '?').trim().charAt(0).toUpperCase()}</span><div><b>{r.name}</b>{r.role && <small>{r.role}</small>}</div></figcaption>{pname(r.project_id) && <span className="tag">Website: {pname(r.project_id)}</span>}</figure></Reveal>)}</div>
+        : <div className="rvh-e"><Stars n={5} /><h3>Your review could be the first one here.</h3><p>Worked with me? Share your experience below. It takes a minute.</p><a className="fill" href="#review-form" onClick={e => { e.preventDefault(); document.getElementById('review-form')?.scrollIntoView({ behavior: 'smooth' }) }}>WRITE A REVIEW ↓</a></div>}
+    </div></Reveal>
     <div className="two"><Promo title="Worked with me?" text="Your honest review helps the next business owner decide. It takes a minute, and it appears under your website once approved." />
-    <form onSubmit={send} aria-label="Write a review">
+    <form id="review-form" onSubmit={send} aria-label="Write a review">
       <label className="f">Which website did we build for you?<select name="project_id" required defaultValue=""><option value="" disabled>Select your website…</option>{projects.map(p => <option key={p.s} value={p.s}>{p.n}</option>)}<option value="other">Another website</option></select></label>
       <label>Name<input name="name" required maxLength={80} /></label><label>Business / role (optional)<input name="role" maxLength={80} /></label>
       <div className="f"><span className="mu">Your rating</span><div className="rate" role="radiogroup" aria-label="Rating">{[1, 2, 3, 4, 5].map(n => <button type="button" key={n} role="radio" aria-checked={rate === n} aria-label={`${n} star${n > 1 ? 's' : ''}`} className={n <= (hov || rate) ? 'on' : ''} onMouseEnter={() => setHov(n)} onMouseLeave={() => setHov(0)} onClick={() => setRate(n)}>★</button>)}</div></div>
