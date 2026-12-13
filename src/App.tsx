@@ -188,6 +188,7 @@ const QUICK = ['What services do you offer?', 'Show me your best work', 'How do 
 function Chatbot() {
   const [open, setOpen] = useState(false), [msgs, setMsgs] = useState<Msg[]>([]), [txt, setTxt] = useState(''), [busy, setBusy] = useState(false)
   const end = useRef<HTMLDivElement>(null)
+  useEffect(() => { const o = () => setOpen(true); addEventListener('open-chat', o); return () => removeEventListener('open-chat', o) }, [])
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }) }, [msgs, busy, open])
   const send = async (t: string) => {
     t = t.trim(); if (!t || busy) return
@@ -333,14 +334,14 @@ function Showcase() {
 }
 
 function Reviews({ list, projects }: { list: Rv[]; projects: P[] }) {
-  const [s, setS] = useState<'idle' | 'load' | 'ok' | 'err'>('idle'), [msg, setMsg] = useState(''), [rate, setRate] = useState(5), [hov, setHov] = useState(0)
+  const [s, setS] = useState<'idle' | 'load' | 'ok' | 'err'>('idle'), [msg, setMsg] = useState(''), [rate, setRate] = useState(5), [hov, setHov] = useState(0), [pid, setPid] = useState('')
   const pname = (id?: number | null) => projects.find(p => p.s === String(id))?.n
   const send = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault(); const f = e.currentTarget, d = Object.fromEntries(new FormData(f)); setS('load')
+    e.preventDefault(); if (!pid) { setS('err'); setMsg('Please choose which website we built for you.'); return } const f = e.currentTarget, d = Object.fromEntries(new FormData(f)); setS('load')
     try {
       if (!API) throw new Error('Reviews backend is not connected (set VITE_API_URL).')
       const r = await fetch(`${API}/api/reviews`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...d, rating: rate }) }); const j = await r.json()
-      if (!r.ok) throw new Error(j.error || 'Could not submit your review.'); setS('ok'); f.reset(); setRate(5); tone(600, .3)
+      if (!r.ok) throw new Error(j.error || 'Could not submit your review.'); setS('ok'); f.reset(); setRate(5); setPid(''); tone(600, .3)
     } catch (x) { setS('err'); setMsg((x as Error).message === 'Failed to fetch' ? 'Could not reach the server. Please try again.' : (x as Error).message || 'Could not submit your review.') }
   }
   const n = list.length, a = avg(list)
@@ -356,7 +357,7 @@ function Reviews({ list, projects }: { list: Rv[]; projects: P[] }) {
     </div></Reveal>
     <div className="two"><Promo title="Worked with me?" text="Your honest review helps the next business owner decide. It takes a minute, and it appears under your website once approved." />
     <form id="review-form" onSubmit={send} aria-label="Write a review">
-      <label className="f">Which website did we build for you?<select name="project_id" required defaultValue=""><option value="" disabled>Select your website…</option>{projects.map(p => <option key={p.s} value={p.s}>{p.n}</option>)}<option value="other">Another website</option></select></label>
+      <div className="f"><span className="mu">Which website did we build for you?</span><div className="chips" role="radiogroup" aria-label="Website">{[...projects.map(p => [p.s, p.n] as [string, string]), ['other', 'Another website'] as [string, string]].map(([v, n]) => <button type="button" key={v} role="radio" aria-checked={pid === v} className={pid === v ? 'on' : ''} onClick={() => { setPid(v); click() }}>{n}</button>)}<input type="hidden" name="project_id" value={pid} /></div></div>
       <label>Name<input name="name" required maxLength={80} /></label><label>Business / role (optional)<input name="role" maxLength={80} /></label>
       <div className="f"><span className="mu">Your rating</span><div className="rate" role="radiogroup" aria-label="Rating">{[1, 2, 3, 4, 5].map(n => <button type="button" key={n} role="radio" aria-checked={rate === n} aria-label={`${n} star${n > 1 ? 's' : ''}`} className={n <= (hov || rate) ? 'on' : ''} onMouseEnter={() => setHov(n)} onMouseLeave={() => setHov(0)} onClick={() => setRate(n)}>★</button>)}</div></div>
       <label className="f">Your review<textarea name="text" rows={4} required minLength={10} maxLength={600} /></label>
@@ -416,6 +417,35 @@ function Film() {
   </section>
 }
 
+const DEMO: [string, string][] = [['me', 'Do you have a room free this weekend?'], ['bot', 'Yes! Two rooms are free from Saturday. Shall I send rates and photos on WhatsApp?'], ['me', 'Yes please'], ['bot', 'Done. The owner will message you in a few minutes.']]
+const AIF: [ReactNode, string, string][] = [
+  [<MessageSquare size={20} />, 'A 24/7 AI assistant', 'Answers visitors in seconds, day or night, and hands real enquiries to you on WhatsApp.'],
+  [<Rocket size={20} />, 'Instant plans and quotes', 'Tools like the planner on this site turn a customer’s idea into a clear draft while they are still on your page.'],
+  [<Layers size={20} />, 'Content written with AI', 'Product descriptions, service pages and captions drafted fast, then checked by a human.'],
+  [<Clapperboard size={20} />, 'Banners and visuals', 'Generative images and graphics for offers and festivals, without waiting days for a designer.'],
+  [<Gauge size={20} />, 'Replies in more languages', 'The assistant can answer in English, Kannada and Hindi, so more local customers feel at home.'],
+  [<Check size={20} />, 'Always with a human', 'AI handles the quick questions. You and I handle the decisions, the prices and the relationship.'],
+]
+function GenAI() {
+  const [n, setN] = useState(0), rm = useReducedMotion()
+  useEffect(() => { if (rm) { setN(DEMO.length); return } const t = setInterval(() => setN(v => v >= DEMO.length + 2 ? 0 : v + 1), 1500); return () => clearInterval(t) }, [rm])
+  const typing = n < DEMO.length && DEMO[n][0] === 'bot'
+  return <section id="gen-ai" className="w gai">
+    <Reveal><span className="tag">WEBSITES + GEN AI</span><h2>Websites that answer,<br />plan and sell for you.</h2>
+      <p className="mu" style={{ marginTop: 12, maxWidth: 620 }}>Customers expect an instant reply. A normal website waits for you. A website with generative AI talks to every visitor, around the clock, even when you are asleep. I build that into your site, so a small business can compete like a big one.</p></Reveal>
+    <div className="gai-w">
+      <Reveal><div className="gai-d" aria-label="Example AI chat">
+        <div className="gai-dh"><span className="dots"><i /><i /><i /></span><b>Example: AI assistant on a homestay site</b></div>
+        <div className="gai-db">{DEMO.slice(0, n).map(([w, t], i) => <motion.div key={i} className={`gai-m ${w}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>{t}</motion.div>)}{typing && <div className="gai-m bot gai-ty"><i /><i /><i /></div>}</div>
+        <div className="gai-df"><span>Example conversation. Not a real customer.</span></div>
+      </div></Reveal>
+      <div className="gai-g">{AIF.map(([ic, t, d], i) => <Reveal key={t} d={i * .06}><div className="gai-c"><span className="why-i">{ic}</span><div><h3>{t}</h3><p>{d}</p></div></div></Reveal>)}</div>
+    </div>
+    <Reveal d={.1}><div className="gai-b"><div><b>Want to see it working?</b><span>The Chat button on this site is a live AI assistant, and the planner above is AI too.</span></div>
+      <div className="gai-bt"><button className="fill" onClick={() => dispatchEvent(new Event('open-chat'))}>TRY THE AI ASSISTANT</button><button className="ghost" onClick={() => document.getElementById('planner')?.scrollIntoView({ behavior: 'smooth' })}>PLAN MY AI WEBSITE</button></div></div></Reveal>
+  </section>
+}
+
 const WHY: [ReactNode, string, string][] = [
   [<MessageSquare size={22} />, 'You talk to the developer', 'No account managers. You message me, and I reply myself.'],
   [<Layers size={22} />, 'Built around your business', 'Every site starts with a conversation about what the business actually needs.'],
@@ -435,6 +465,7 @@ const QA: [string, string][] = [
   ['How long does it take?', 'It depends on the size of the website. After you share your requirements, I confirm a realistic schedule with you before we begin.'],
   ['Can you redesign my existing website?', 'Yes. Website redesign is one of my services: I modernise the site without losing what already works.'],
   ['Which technologies do you use?', 'React, Next.js, JavaScript, Node.js, Express, MongoDB, PostgreSQL, Java, Spring Boot, Flutter, Tailwind CSS and Framer Motion.'],
+  ['Do you use AI in websites?', 'Yes. Where it helps a business, I add generative AI features: a chat assistant that answers visitors instantly, planning and quote tools, and help with content. Try the Chat button on this site to see one working.'],
   ['How do we get started?', 'Message me on WhatsApp or send the contact form. We talk through your goals, then move through Discover, Design, Develop, Launch and Evolve.'],
 ]
 function FAQ() {
@@ -442,7 +473,7 @@ function FAQ() {
   return <section id="faq" className="w faq">
     <Reveal><span className="tag">FAQ</span><h2>Good questions.</h2></Reveal>
     <div className="two top"><div className="faq-l">{QA.map(([q, a], i) => <Reveal key={q} d={i * .05}><div className={`faq-i ${o === i ? 'on' : ''}`}>
-      <button onClick={() => setO(o === i ? null : i)} aria-expanded={o === i}><span>{q}</span><Plus size={20} /></button>
+      <button onClick={() => { setO(o === i ? null : i); click() }} aria-expanded={o === i}><em>{String(i + 1).padStart(2, '0')}</em><span>{q}</span><b className="faq-pl"><Plus size={18} /></b></button>
       <AnimatePresence initial={false}>{o === i && <motion.p initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: .3 }}>{a}</motion.p>}</AnimatePresence></div></Reveal>)}</div><Promo title="Still have a question?" text="Message me on WhatsApp. I reply myself, usually with a clear answer and next step."><button className="fill" onClick={openWA}>CHAT ON WHATSAPP ↗</button></Promo></div>
   </section>
 }
@@ -603,6 +634,7 @@ export default function App() {
 
       <Industries go={go} />
       <WhyUs />
+      <GenAI />
       <Included />
       <Planner />
       <CtaBand />
