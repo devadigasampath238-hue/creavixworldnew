@@ -7,6 +7,13 @@ Adds (all admin-only except where noted):
   GET  /api/admin/chat-insights       what visitors ask the chatbot, and how often the FAQ fallback answered
   POST /api/admin/check-links         is each portfolio website still online?
   GET  /api/admin/export              one-click JSON backup of projects, reviews, enquiries, pipeline
+  GET  /api/admin/security            protection score, sign-in log, failed attempts, locked IP addresses
+  POST /api/admin/unlock              unlock an IP address that was locked out
+  POST /api/admin/logout-all          end every admin session on every device
+  POST /api/admin/logout, /ping, GET /api/admin/all   small helpers the dashboard calls
+Also (automatically, no code changes): records every sign-in attempt, blocks bot logins that fill the hidden
+"website" field, and optionally enforces ADMIN_ALLOWED_IPS and emails you on login (ADMIN_LOGIN_ALERT=1).
+Routes your app.py already defines are left alone. Sessions are assumed to last 8 hours (as in your make_token()).
 
 Install: put this file next to app.py, then add ONE line to app.py, just above the line `init()`:
 
@@ -14,13 +21,16 @@ Install: put this file next to app.py, then add ONE line to app.py, just above t
 
 It creates its own tables on first use and never touches your existing ones.
 """
-import os, re, time, threading, urllib.request, urllib.error
+import os, re, time, threading, smtplib, urllib.request, urllib.error
+from email.message import EmailMessage
 from concurrent.futures import ThreadPoolExecutor
 from flask import request, jsonify
 
 PG = os.getenv('DATABASE_URL', '').startswith('postgres')
 STATUSES = ('new', 'contacted', 'won', 'lost')
 _ready = False
+_sec_ready = False
+SESSION_HOURS = 8
 _lock = threading.Lock()
 _last = {}      # audit debounce: label -> last time logged
 _count = [0]    # used to prune old rows now and then
@@ -197,3 +207,191 @@ def register(app, db, need_admin):
             enquiries=db('select * from enquiries order by id'),
             enquiry_meta=db('select * from enquiry_meta order by enquiry_id'),
         )
+
+    # ================= SECURITY: status, sign-in log, sign out everywhere, locked addresses =================
+    def has(path, method):
+        return any(r.rule == path and method in r.methods for r in app.url_map.iter_rules())
+
+    def cip():
+        return request.headers.get('X-Forwarded-For', request.remote_addr or '').split(',')[0].strip()
+
+    def sec_setup():
+        global _sec_ready
+        if _sec_ready:
+            return
+        with _lock:
+            if _sec_ready:
+                return
+            pk = 'serial primary key' if PG else 'integer primary key'
+            db(f'create table if not exists login_log(id {pk}, ts integer, event text, ip text, ua text)')
+            db('create table if not exists admin_state(k text primary key, v text)')
+            if PG:
+                for t in ('login_log', 'admin_state'):
+                    try:
+                        db(f'alter table {t} enable row level security')
+                    except Exception:
+                        pass
+            _sec_ready = True
+
+    def log_event(event):
+        try:
+            sec_setup()
+            db('insert into login_log(ts,event,ip,ua) values(?,?,?,?)',
+               (int(time.time()), event, cip()[:64], (request.headers.get('User-Agent') or '')[:200]))
+            _count[0] += 1
+            if _count[0] % 25 == 0:
+                db('delete from login_log where id < (select max(id) from login_log) - 300')
+        except Exception as ex:
+            print('log_event failed', ex)
+
+    def revoked_before():
+        try:
+            sec_setup()
+            r = db("select v from admin_state where k='revoked_before'", one=True)
+            return int(r['v']) if r else 0
+        except Exception:
+            return 0
+
+    def send_alert(ip, ua):
+        u, p = os.getenv('SMTP_USER'), os.getenv('SMTP_PASS')
+        if not (os.getenv('ADMIN_LOGIN_ALERT') and u and p):
+            return
+
+        def go():
+            try:
+                m = EmailMessage()
+                m['Subject'] = 'CreavixWorld admin sign-in'
+                m['From'] = u
+                m['To'] = os.getenv('NOTIFY_TO', 'teamcreavixworld.org@gmail.com')
+                m.set_content(f'Someone signed in to your admin dashboard.\nTime (UTC): {time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())}\nIP: {ip}\nDevice: {ua}\n\nNot you? Open Security and press "Sign out all", then change your password.')
+                with smtplib.SMTP_SSL('smtp.gmail.com', 465, timeout=5) as srv:
+                    srv.login(u, p)
+                    srv.send_message(m)
+            except Exception as ex:
+                print('login alert failed', ex)
+        if os.getenv('VERCEL'):
+            go()
+        else:
+            threading.Thread(target=go, daemon=True).start()
+
+    @app.before_request
+    def x_gate():
+        path = request.path
+        allow = [x.strip() for x in os.getenv('ADMIN_ALLOWED_IPS', '').split(',') if x.strip()]
+        if allow and path.startswith('/api/admin/') and cip() not in allow:
+            log_event('blocked_ip')
+            return jsonify(error='This address is not allowed.'), 403
+        if request.method == 'POST' and path == '/api/admin/login' and (request.get_json(silent=True) or {}).get('website'):
+            log_event('honeypot')  # the hidden field is only ever filled in by bots
+            return jsonify(error='Request blocked.'), 400
+        h = request.headers.get('Authorization', '')
+        if path.startswith('/api/') and h.startswith('Bearer '):
+            try:  # sessions created before "Sign out everywhere" are dead
+                if int(h[7:].split('.')[0]) - SESSION_HOURS * 3600 < revoked_before():
+                    return jsonify(error='unauthorized'), 401
+            except Exception:
+                pass
+
+    @app.after_request
+    def x_login_log(r):
+        try:
+            if request.method == 'POST' and request.path in ('/api/admin/login', '/api/admin/verify'):
+                out, c, ev = r.get_json(silent=True) or {}, r.status_code, None
+                if c == 200 and out.get('token'):
+                    ev = 'login_ok'
+                elif c == 200 and out.get('challenge') is not None:
+                    ev = 'password_ok'
+                elif c == 429:
+                    ev = 'locked'
+                elif c == 400 and request.path.endswith('login') and 'aptcha' in str(out.get('error', '')):
+                    ev = 'captcha_fail'
+                elif c == 401:
+                    ev = 'otp_fail' if request.path.endswith('verify') else 'login_fail'
+                if ev:
+                    log_event(ev)
+                    if ev == 'login_ok':
+                        send_alert(cip(), (request.headers.get('User-Agent') or '')[:120])
+        except Exception as ex:
+            print('x_login_log failed', ex)
+        return r
+
+    if not has('/api/admin/security', 'GET'):
+        @app.get('/api/admin/security')
+        def x_security():
+            if (e := need_admin()):
+                return e
+            sec_setup()
+            now, env = int(time.time()), os.getenv
+            sk, pw = env('SESSION_SECRET') or '', env('ADMIN_PASSWORD') or ''
+            fo = env('FRONTEND_ORIGIN') or '*'
+            checks = {
+                'totp': bool(env('ADMIN_TOTP_SECRET') and env('ADMIN_REQUIRE_OTP')),
+                'secret': len(sk) >= 40,
+                'pwlen': len(pw) >= 14,
+                'hashed': None,  # not supported by this backend: the dashboard hides this row
+                'username': (env('ADMIN_USERNAME', 'admin').strip().lower() not in ('', 'admin')),
+                'turnstile': bool(env('TURNSTILE_SECRET') and env('TURNSTILE_SITEKEY') and env('ADMIN_REQUIRE_CAPTCHA')),
+                'alerts': bool(env('ADMIN_LOGIN_ALERT') and env('SMTP_USER') and env('SMTP_PASS')),
+                'cors': '*' not in [o.strip() for o in fo.split(',')],
+                'allowlist': bool((env('ADMIN_ALLOWED_IPS') or '').strip()),
+                'https': request.is_secure or request.headers.get('X-Forwarded-Proto', '') == 'https',
+            }
+            log = db('select event,ip,ua,ts from login_log order by id desc limit 30')
+            fails24 = db("select count(*) as n from login_log where ts>? and event in ('login_fail','captcha_fail','otp_fail','honeypot','blocked_ip')", (now - 86400,), one=True)['n']
+            try:
+                locked = [{'ip': r['ip'], 'n': r['n'], 'until': r['last'] + 900}
+                          for r in db('select ip, count(*) as n, max(ts) as last from auth_fails where ts>? group by ip having count(*)>=6', (now - 900,))]
+            except Exception:
+                locked = []
+            return jsonify(checks=checks, log=log, fails24=fails24, idle_min=20, max_hours=SESSION_HOURS, locked=locked)
+
+    if not has('/api/admin/unlock', 'POST'):
+        @app.post('/api/admin/unlock')
+        def x_unlock():
+            if (e := need_admin()):
+                return e
+            ip = str((request.get_json(silent=True) or {}).get('ip', '')).strip()[:64]
+            if not ip:
+                return jsonify(error='No address given.'), 400
+            try:
+                db('delete from auth_fails where ip=?', (ip,))
+            except Exception:
+                pass
+            log_event('unlock')
+            return jsonify(ok=True)
+
+    if not has('/api/admin/logout-all', 'POST'):
+        @app.post('/api/admin/logout-all')
+        def x_logout_all():
+            if (e := need_admin()):
+                return e
+            sec_setup()
+            db("insert into admin_state(k,v) values('revoked_before',?) on conflict(k) do update set v=excluded.v", (str(int(time.time())),))
+            log_event('logout_all')
+            return jsonify(ok=True)
+
+    if not has('/api/admin/logout', 'POST'):
+        @app.post('/api/admin/logout')
+        def x_logout():
+            if need_admin() is None:
+                log_event('logout')
+            return jsonify(ok=True)
+
+    if not has('/api/admin/ping', 'POST'):
+        @app.post('/api/admin/ping')
+        def x_ping():
+            if (e := need_admin()):
+                return e
+            return jsonify(ok=True)
+
+    if not has('/api/admin/all', 'GET'):
+        @app.get('/api/admin/all')
+        def x_all():  # one request instead of four: the dashboard loads faster
+            if (e := need_admin()):
+                return e
+            projs = [{**p, 'shot_url': (p['shot'] if p['shot'].startswith('http') else f"/static/shots/{p['shot']}") if p['shot'] else None}
+                     for p in db('select * from projects order by "position",id')]
+            return jsonify(projects=projs,
+                           reviews=db('select * from reviews order by approved,id desc'),
+                           enquiries=db('select * from enquiries order by id desc'),
+                           stats=db('select day,n from hits order by day desc limit 14')[::-1])

@@ -360,6 +360,10 @@ function chatCard(){
   <div class="meta" style="margin-bottom:6px"><span class="chip ${pct>40?'wa':'ok'}">${pct}% answered by the built-in FAQ</span></div>
   ${c.recent.length?c.recent.slice(0,6).map(q=>`<div class="li"><div class="t"><b>${esc(q.question)}</b><span class="mu">${ago(q.created)}</span></div>${q.basic?'<span class="chip wa">FAQ</span>':''}</div>`).join(''):'<p class="mu">No questions yet.</p>'}</div>`
 }
+function lockedCard(){
+  const L=(S.sec&&S.sec.locked)||[];
+  return `<div class="card" style="margin-top:14px"><h2>Locked addresses <span class="chip ${L.length?'wa':'ok'}">${L.length?L.length+' locked':'none'}</span></h2>${L.length?L.map(x=>`<div class="li"><div class="t"><b>${esc(x.ip)}</b><span class="mu">${x.n} failed attempts · unlocks automatically at ${esc(new Date(x.until*1000).toLocaleTimeString([],{timeStyle:'short'}))}</span></div><button class="btn sm" data-act="unlock" data-id="${esc(x.ip)}">Unlock</button></div>`).join(''):'<p class="mu">No address is locked out right now. After 6 wrong passwords, an address is blocked for 15 minutes.</p>'}</div>`
+}
 function auditCard(){
   const a=S.audit;let body;
   if(a===undefined)body='<p class="mu">Loading…</p>';
@@ -385,10 +389,11 @@ function fillEnq(){
 
 
 /* ---------- security tab ---------- */
-const EVT={login_ok:['Signed in','ok'],password_ok:['Password accepted','wa'],login_fail:['Wrong password','bad'],captcha_fail:['Security check failed','bad'],honeypot:['Bot blocked','bad'],locked:['Address locked','bad'],blocked:['Blocked attempt','bad'],blocked_ip:['IP not allowed','bad'],otp_fail:['Wrong 2-step code','bad'],logout:['Signed out',''],logout_all:['Signed out everywhere','wa']};
+const EVT={login_ok:['Signed in','ok'],password_ok:['Password accepted','wa'],login_fail:['Wrong password','bad'],captcha_fail:['Security check failed','bad'],honeypot:['Bot blocked','bad'],locked:['Address locked','bad'],blocked:['Blocked attempt','bad'],blocked_ip:['IP not allowed','bad'],otp_fail:['Wrong 2-step code','bad'],logout:['Signed out',''],logout_all:['Signed out everywhere','wa'],unlock:['Address unlocked','wa']};
 const dev=ua=>{ua=ua||'';const b=/Edg\//.test(ua)?'Edge':/Chrome\//.test(ua)?'Chrome':/Firefox\//.test(ua)?'Firefox':/Safari\//.test(ua)?'Safari':'Browser',o=/Windows/.test(ua)?'Windows':/Android/.test(ua)?'Android':/iPhone|iPad/.test(ua)?'iOS':/Mac OS/.test(ua)?'macOS':/Linux/.test(ua)?'Linux':'';return b+(o?' · '+o:'')};
-async function loadSec(manual){try{S.sec=await api('/api/admin/security');if(manual)toast('Security status updated','ok');render()}catch(x){if(manual)toast(x.message,'err')}}
+async function loadSec(manual){try{S.sec=await api('/api/admin/security');S.secErr='';if(manual)toast('Security status updated','ok');render()}catch(x){if(!S.sec){S.sec=false;S.secErr=x.message}if(manual)toast(x.message,'err');render()}}
 function security(){
+  if(S.sec===false)return hd('Security','Protection for your admin login.',`<button class="btn" data-act="secRefresh">${ic('refresh')}Retry</button>`)+`<div class="card" style="border-color:rgba(245,166,35,.5)"><h2>Security data could not be loaded</h2><p class="mu" style="margin-bottom:10px">${esc(S.secErr||'Unknown error')}</p><p class="mu">Most likely the backend does not have the security endpoints yet. Add the latest <b>admin_extras.py</b> next to app.py, add <code>import admin_extras; admin_extras.register(app, db, need_admin)</code> above <code>init()</code>, redeploy, then press Retry.</p></div>`;
   if(!S.sec)return hd('Security','Checking your protection…')+skel();
   const c=S.sec.checks,items=[
     ['2-step verification (authenticator app)',c.totp,'Stops anyone who learns your password. Add ADMIN_TOTP_SECRET.'],
@@ -400,7 +405,7 @@ function security(){
     ['Email alert on every login',c.alerts,'Set ADMIN_LOGIN_ALERT=1.'],
     ['Public API limited to your website',c.cors,'Set FRONTEND_ORIGIN to your website address.'],
     ['IP allow-list',c.allowlist,'Optional, strongest: set ADMIN_ALLOWED_IPS to your own IP address(es).'],
-    ['Secure connection (HTTPS)',c.https,'Always use the https:// address.']];
+    ['Secure connection (HTTPS)',c.https,'Always use the https:// address.']].filter(x=>x[1]!==null);
   const done=items.filter(x=>x[1]).length,score=Math.round(done/items.length*100),col=score>=80?'var(--ok)':score>=50?'var(--wa)':'var(--er)';
   const rows=S.sec.log.map(l=>{const e=EVT[l.event]||[l.event,''],d=new Date(l.ts*1000);return `<tr><td>${esc(d.toLocaleString([],{dateStyle:'medium',timeStyle:'short'}))}</td><td><span class="chip ${e[1]==='ok'?'ok':e[1]==='bad'?'wa':''}" ${e[1]==='bad'?'style="color:var(--er);border-color:rgba(255,107,122,.5)"':''}>${esc(e[0])}</span></td><td>${esc(l.ip)}</td><td class="mu">${esc(dev(l.ua))}</td></tr>`}).join('');
   return hd('Security','Protection for your admin login.',`<button class="btn" data-act="secRefresh">${ic('refresh')}Refresh</button>`)+
@@ -412,7 +417,7 @@ function security(){
     <div class="li"><div class="t"><b>${S.sec.idle_min} min</b><span class="mu">of inactivity signs you out automatically</span></div></div>
     <div class="li"><div class="t"><b>${S.sec.max_hours} hours</b><span class="mu">maximum length of any session</span></div></div>
     <div class="li"><div class="t"><b>Sign out everywhere</b><span class="mu" style="white-space:normal">Ends every session on every device, for example if you lost your phone or used a shared computer.</span></div><button class="btn sm dg" data-act="logoutAll" data-confirm="1">${ic('out')}Sign out all</button></div></div></div>
-  <div class="card"><h2>Recent sign-in activity</h2><div style="overflow:auto"><table class="log"><thead><tr><th>When</th><th>What happened</th><th>IP address</th><th>Device</th></tr></thead><tbody>${rows||'<tr><td colspan="4" class="mu">No activity recorded yet.</td></tr>'}</tbody></table></div></div>`+auditCard()
+  <div class="card"><h2>Recent sign-in activity</h2><div style="overflow:auto"><table class="log"><thead><tr><th>When</th><th>What happened</th><th>IP address</th><th>Device</th></tr></thead><tbody>${rows||'<tr><td colspan="4" class="mu">No activity recorded yet.</td></tr>'}</tbody></table></div></div>`+lockedCard()+auditCard()
 }
 
 /* ---------- optimistic actions ---------- */
@@ -462,6 +467,7 @@ const ACT={
   logoutAll:async(id,b)=>{b.disabled=true;try{await api('/api/admin/logout-all',{method:'POST',noLogout:true});logout('Signed out on all devices. Sign in again.')}catch(x){toast(x.message,'err');b.disabled=false}},
   secRefresh:()=>{loadSec(true);loadExtras()},
   esf:id=>{S.es=id;render()},
+  unlock:async(id,b)=>{b.disabled=true;try{await api('/api/admin/unlock',{method:'POST',body:{ip:id}});toast('Address unlocked','ok');loadSec()}catch(x){toast(x.message,'err');b.disabled=false}},
   saveMeta:async(id,b)=>{const row=document.getElementById('e'+id);if(!row)return;const v=k=>row.querySelector('[data-meta="'+k+'"]').value;
     const m={status:v('status'),follow_up:v('follow_up'),notes:v('notes').trim()},old=S.meta[id];S.meta[id]=m;b.disabled=true;
     try{await api('/api/admin/enquiry-meta/'+id,{method:'POST',body:m});toast('Pipeline saved','ok')}
