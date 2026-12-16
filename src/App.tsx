@@ -686,7 +686,7 @@ export default function App() {
           </div>
         </div>
         <div className="ft-big" aria-hidden>CREAVIXWORLD®</div>
-        <div className="ft-bot"><Logo h={40} /><p>© {new Date().getFullYear()} CreavixWorld. Crafted with purpose.</p>
+        <div className="ft-bot"><Logo h={40} /><p>© {new Date().getFullYear()} CreavixWorld. Crafted & Powered by Creavix World.</p>
           <button className="ft-up" onClick={() => scrollTo({ top: 0, behavior: 'smooth' })}>Back to top ↑</button></div>
       </div></footer>
   </>
