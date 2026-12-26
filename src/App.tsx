@@ -659,6 +659,7 @@ export default function App() {
           {field('name', 'Name')}{field('email', 'Email', { type: 'email' })}{field('business', 'Business name')}
           <label>Project type<select name="type"><option>Business website</option><option>Full-stack web app</option><option>E-commerce</option><option>Redesign</option><option>Other</option></select></label>
           <label className="f">Budget range<select name="budget"><option>Not sure yet</option><option>Under ₹25,000</option><option>₹25,000 – ₹75,000</option><option>₹75,000+</option></select></label>
+          <label className="f">Gender (optional)<select name="gender" defaultValue=""><option value="">Select (optional)</option><option>Male</option><option>Female</option><option>Other</option><option>Prefer not to say</option></select></label>
           <label className="f">Message<textarea name="message" rows={5} aria-invalid={!!errs.message} />{errs.message && <span className="er" role="alert">{errs.message}</span>}<ValidationError field="message" errors={fs.errors} className="er" /></label>
           <div className="f" style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
             <button className="fill" disabled={fs.submitting} onMouseEnter={hover}>{fs.submitting ? 'SENDING…' : 'SEND PROJECT INQUIRY'}</button>
